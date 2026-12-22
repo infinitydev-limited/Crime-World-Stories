@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  KOTA SUNGAI v0.3 (satu file)
+  KOTA SUNGAI v0.4 (satu file)
   Firebase: cari "FIREBASE_CONFIG" untuk menempel konfigurasi.
   Aturan Realtime Database (salin ke tab Rules di Firebase Console):
 
@@ -147,7 +147,7 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
 
 <div id="menu">
   <header>
-    <h1>Kota Sungai <small>v0.3</small></h1>
+    <h1>Kota Sungai <small>v0.4</small></h1>
     <nav aria-label="Navbar utama">
       <button data-tab="offline">Main Offline</button>
       <button data-tab="online">Main Online</button>
@@ -298,6 +298,7 @@ const solid = (x, z, w, d, h) => addCollider({ x0: x - w / 2, x1: x + w / 2, z0:
 function pushOut(pos, radius) {
   let hit = false;
   for (const c of nearby(pos.x, pos.z)) {
+    if (c.off) continue; // palang sedang terbuka
     let dx, dz, min;
     if (c.r !== undefined) { dx = pos.x - c.x; dz = pos.z - c.z; min = c.r + radius; }
     else {
@@ -548,8 +549,8 @@ function sign(text, w, h, x, y, z, ry, bg = '#1a1030', fg = '#ffd34d') {
 const CASINO = { x0: -233, x1: -87, z0: 127, z1: 233 };
 const glow = c => { const m = new THREE.MeshBasicMaterial({ color: c }); m.userData.flat = true; return m; };
 const neon = [glow(0xff2e88), glow(0x22e0ff), glow(0xffd34d)];
-const gold = mat(0xd9a520, { emissive: 0x3a2800 }), velvet = mat(0x6b1f4a), night = mat(0x2a2350), paving = flat(0x5a3552);
-for (const [x0, x1] of [[-233, -167], [-153, -87]]) plane(x0, x1, CASINO.z0, CASINO.z1, paving, 0.14);
+const gold = mat(0xd9a520, { emissive: 0x3a2800 }), velvet = mat(0x6b1f4a), night = mat(0x2a2350);
+for (const [x0, x1] of [[-233, -167], [-153, -87]]) plane(x0, x1, CASINO.z0, CASINO.z1, M.walk, 0.14);
 const bands = (x, z, w, d, ys) => ys.forEach((y, i) => box(w + 0.5, 0.35, d + 0.5, neon[i % 3], x, y, z));
 // Kasino Emas
 box(34, 16, 60, velvet, -208, 8, 180); bands(-208, 180, 34, 60, [4.5, 11, 16.2]);
@@ -950,7 +951,7 @@ const mapBase = document.createElement('canvas'); mapBase.width = 900; mapBase.h
   rect(-300, -300, 40, 300, '#8f8d86'); rect(80, -300, 300, 0, '#a58f6d'); rect(80, 0, 300, 300, '#3f6b35');
   rect(-600, -300, -300, 300, '#5d8a48'); rect(-470, -170, -390, 170, '#a9adb3'); rect(-560, -290, -520, 290, '#2b2f36');
   for (const z of [-150, 150]) rect(-520, z - 9, -470, z + 9, '#2b2f36');
-  rect(CASINO.x0, CASINO.z0, CASINO.x1, CASINO.z1, '#8a3d74');
+  rect(CASINO.x0, CASINO.z0, CASINO.x1, CASINO.z1, '#c9c6bd');
   rect(park.x0, park.z0, park.x1, park.z1, '#5d9444'); rect(40, -300, 80, 300, '#2b86b8');
   for (const list of grid.values()) for (const c of list) if (c.r === undefined && c.h > 2) rect(c.x0, c.z0, c.x1, c.z1, '#585c66');
   for (const [a, b, c, d] of ROADS) rect(a - 7, b - 7, c + 7, d + 7, '#e8e6df');
@@ -1001,6 +1002,7 @@ function step(dt) {
     swing(w.g, w.phase, near ? 0 : 0.5);
   }
   updateFlyer(clock);
+  updateGates(dt);
   neon.forEach((m, i) => m.color.setHSL((Math.floor(clock * 2) * 0.13 + i / 3) % 1, 1, 0.6));
   for (const s of smoke) {
     s.t = (s.t + dt * 0.16) % 1;
@@ -1053,6 +1055,41 @@ function loadState(st) {
 }
 
 // Pemain lain (online)
+/* ----- Pos penjaga dan palang pintu bandara ----- */
+const gates = [-120, 120].map(z => {
+  const x = -305;
+  // pos penjaga
+  part(scene, 3, 3, 3, mat(0xe8e6df), x - 2, 1.5, z + 9.8);
+  part(scene, 3.05, 1, 2.2, mat(0x243447), x - 2, 2, z + 9.8);
+  part(scene, 3.8, 0.35, 3.8, mat(0x2f6f9f), x - 2, 3.2, z + 9.8);
+  solid(x - 2, z + 9.8, 3, 3, 3.4);
+  sign('POS JAGA', 3, 0.8, x - 0.4, 2.9, z + 9.8, Math.PI / 2, '#0d3b66', '#ffffff');
+  const guard = makePerson(0x23406e);
+  guard.position.set(x + 2, 0, z + 9.8); guard.rotation.y = Math.PI / 2;
+  addCollider({ x: x + 2, z: z + 9.8, r: 0.4, h: 2.5 });
+  // tiang dan pembatas; celah sempit di sampingnya untuk pejalan kaki
+  part(scene, 0.8, 1.6, 0.8, M.yellow, x, 0.8, z - 8);
+  solid(x, z - 8, 0.8, 0.8, 1.6);
+  part(scene, 0.6, 1.2, 2, M.white, x, 0.6, z - 11);
+  solid(x, z - 11, 0.6, 2, 1.2);
+  const arm = new THREE.Group();
+  arm.position.set(x, 1.2, z - 7.6); scene.add(arm);
+  for (let i = 0; i < 8; i++) part(arm, 0.25, 0.3, 1.9, i % 2 ? M.white : M.red, 0, 0, i * 1.9 + 0.95);
+  const bar = { x0: x - 0.3, x1: x + 0.3, z0: z - 7.6, z1: z + 7.6, h: 1.4, off: false };
+  addCollider(bar);
+  return { x, z, arm, bar, angle: 0 };
+});
+function updateGates(dt) {
+  const vehicles = cars.map(c => c.pos);
+  for (const r of remotes.values()) if (r.car && r.car.g.visible) vehicles.push(r.car.g.position);
+  for (const g of gates) {
+    const near = vehicles.some(p => Math.abs(p.x - g.x) < 20 && Math.abs(p.z - g.z) < 9);
+    g.angle = Math.max(0, Math.min(1.45, g.angle + (near ? 2.5 : -1.2) * dt));
+    g.arm.rotation.x = -g.angle;
+    g.bar.off = g.angle > 0.8;
+  }
+}
+
 const remotes = new Map();
 function nameTag(text) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 48;
@@ -1113,7 +1150,7 @@ function applySettings(o) {
 }
 
 window.kotaSungai = {
-  player, cars, step, renderer, scene, camera, keys, remotes,
+  gates, player, cars, step, renderer, scene, camera, keys, remotes,
   getState, loadState, resetWorld, setRemotes, applySettings, placeName,
   play(isOnline) { playing = true; online = isOnline; inputLocked = false; $('hud').hidden = false; },
   stop() { playing = false; online = false; setRemotes([]); $('hud').hidden = true; resetWorld(); },
