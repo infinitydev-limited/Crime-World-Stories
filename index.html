@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kota Sungai</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" hidden>
+  <div id="place"><span id="placeName">Kota</span><small id="hint"></small></div>
+  <canvas id="minimap" width="360" height="360" aria-label="Peta kecil"></canvas>
+  <div id="speed" hidden><b id="kmh">0</b> km/j</div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <div id="buttons">
+      <button data-key="KeyE">Mobil</button>
+      <button data-key="Space">Lompat / Rem</button>
+      <button data-key="ShiftLeft">Lari</button>
+    </div>
+  </div>
+</div>
+
+<div id="start">
+  <h1>Kota Sungai</h1>
+  <p>Jelajahi kota, kawasan industri, dan hutan yang dipisahkan sungai.</p>
+  <dl>
+    <dt>W A S D / panah</dt><dd>Jalan atau setir</dd>
+    <dt>Shift</dt><dd>Lari</dd>
+    <dt>Spasi</dt><dd>Lompat, rem tangan</dd>
+    <dt>E</dt><dd>Naik atau turun mobil</dd>
+    <dt>Seret mouse</dt><dd>Putar kamera (scroll untuk zoom)</dd>
+    <dt>M</dt><dd>Peta besar</dd>
+    <dt>R</dt><dd>Kembali ke titik awal</dd>
+  </dl>
+  <p class="touchNote">Di HP: geser lingkaran kiri untuk bergerak, geser layar untuk memutar kamera.</p>
+  <button id="play">Mulai main</button>
+  <p id="error" hidden>Game gagal dimuat. Periksa koneksi internet dan pastikan browser mendukung WebGL.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
