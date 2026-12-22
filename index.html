@@ -1,7 +1,6 @@
 <!DOCTYPE html>
-<html lang="id">
 <!--
-  KOTA SUNGAI v0.2 (satu file)
+  KOTA SUNGAI v0.3 (satu file)
   Firebase: cari "FIREBASE_CONFIG" untuk menempel konfigurasi.
   Aturan Realtime Database (salin ke tab Rules di Firebase Console):
 
@@ -55,6 +54,7 @@
   }
 }
 -->
+<html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -124,6 +124,7 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
 </style>
 </head>
 <body>
+
 <canvas id="game"></canvas>
 
 <div id="hud" hidden>
@@ -146,7 +147,7 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
 
 <div id="menu">
   <header>
-    <h1>Kota Sungai <small>v0.2</small></h1>
+    <h1>Kota Sungai <small>v0.3</small></h1>
     <nav aria-label="Navbar utama">
       <button data-tab="offline">Main Offline</button>
       <button data-tab="online">Main Online</button>
@@ -233,7 +234,15 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
 //   projectId: "nama-proyek",
 //   appId: "..."
 // };
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAjww3w6Kqdgg_MVWkKBPr6vgr33ALOM_0",
+  authDomain: "crime-world-stories-game.firebaseapp.com",
+  databaseURL: "https://crime-world-stories-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "crime-world-stories-game",
+  storageBucket: "crime-world-stories-game.firebasestorage.app",
+  messagingSenderId: "398257508040",
+  appId: "1:398257508040:web:d2a04a4c5fc02321551ffd"
+};
 </script>
 <script>
 (() => {
@@ -305,7 +314,7 @@ function pushOut(pos, radius) {
     const d = Math.hypot(dx, dz);
     if (d < min && d > 1e-6) { pos.x += dx / d * (min - d); pos.z += dz / d * (min - d); hit = true; }
   }
-  pos.x = Math.max(-298, Math.min(298, pos.x));
+  pos.x = Math.max(-598, Math.min(298, pos.x));
   pos.z = Math.max(-298, Math.min(298, pos.z));
   return hit;
 }
@@ -359,10 +368,13 @@ const RIVER = { x0: 40, x1: 80 }, BRIDGES = [-120, 120];
 const ROADS = []; // [x1, z1, x2, z2]
 for (const x of [-240, -160, -80, 0, 140, 240]) ROADS.push([x, -240, x, 240]);
 for (const z of [-240, 0, 240]) ROADS.push([-240, z, 0, z]);
+// jalan menuju bandara
+ROADS.push([-330, -120, -240, -120], [-330, 120, -240, 120], [-330, -120, -330, 120]);
 ROADS.push([-240, -120, 240, -120], [-240, 120, 240, 120], [140, 0, 240, 0], [140, -240, 240, -240], [140, 240, 240, 240]);
 
 const plane = (x0, x1, z0, z1, material, y) => box(x1 - x0, 0.1, z1 - z0, material, (x0 + x1) / 2, y - 0.05, (z0 + z1) / 2);
 plane(-300, RIVER.x0, -300, 300, M.cityFloor, 0);
+plane(-600, -300, -300, 300, M.grass, 0);
 plane(RIVER.x1, 300, -300, 0, M.indFloor, 0);
 plane(RIVER.x1, 300, 0, 300, M.forestFloor, 0);
 
@@ -468,6 +480,7 @@ for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) 
     }
     continue;
   }
+  if (j === 4 && (i === 1 || i === 2)) continue; // lahan Zona Kasino
   const tall = Math.max(0, 1 - Math.hypot((xa + xb) / 2 + 100, (za + zb) / 2 + 60) / 220);
   fill(xa, xb, za, zb, (x, z, w, d) => {
     if (rand() < 0.08) return;
@@ -515,6 +528,146 @@ function containers(x, z) {
 factory(108, -200); factory(108, -60); containers(108, -270); tanks(108, -20 - 140);
 factory(188, -180); tanks(190, -60); containers(190, -270); factory(270, -200);
 containers(270, -60); tanks(270, -150); factory(190, -20 - 10);
+
+
+/* ----- Papan nama ----- */
+function sign(text, w, h, x, y, z, ry, bg = '#1a1030', fg = '#ffd34d') {
+  const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(5, 5, c.width - 10, c.height - 10);
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `900 ${Math.round(c.height * 0.55)}px sans-serif`;
+  g.fillText(text, c.width / 2, c.height / 2 + 2, c.width - 30);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t }));
+  m.position.set(x, y, z); m.rotation.y = ry; scene.add(m);
+}
+
+/* ----- Zona Kasino ----- */
+const CASINO = { x0: -233, x1: -87, z0: 127, z1: 233 };
+const glow = c => { const m = new THREE.MeshBasicMaterial({ color: c }); m.userData.flat = true; return m; };
+const neon = [glow(0xff2e88), glow(0x22e0ff), glow(0xffd34d)];
+const gold = mat(0xd9a520, { emissive: 0x3a2800 }), velvet = mat(0x6b1f4a), night = mat(0x2a2350), paving = flat(0x5a3552);
+for (const [x0, x1] of [[-233, -167], [-153, -87]]) plane(x0, x1, CASINO.z0, CASINO.z1, paving, 0.14);
+const bands = (x, z, w, d, ys) => ys.forEach((y, i) => box(w + 0.5, 0.35, d + 0.5, neon[i % 3], x, y, z));
+// Kasino Emas
+box(34, 16, 60, velvet, -208, 8, 180); bands(-208, 180, 34, 60, [4.5, 11, 16.2]);
+box(36, 1.2, 62, gold, -208, 17, 180);
+put(new THREE.SphereGeometry(12, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), gold, -208, 17.5, 180);
+for (let z = 156; z <= 204; z += 8) if (Math.abs(z - 180) > 5) cyl(0.7, 0.7, 9, gold, -189, 4.5, z);
+box(8, 0.8, 30, gold, -188, 9.4, 180); box(0.4, 6, 9, M.dark, -190.9, 3, 180);
+plane(-191, -167, 175, 185, M.red, 0.18);
+sign('KASINO EMAS', 30, 5, -190.7, 13.2, 180, Math.PI / 2);
+solid(-208, 180, 34, 60, 29);
+// Menara hotel
+for (const [z, h, w, name, m, col] of [[157, 52, 26, 'HOTEL BINTANG', night, '#22e0ff'], [206, 30, 30, 'LUCKY 7', velvet, '#ff5aa5']]) {
+  box(w, h, w, m, -112, h / 2, z);
+  for (let y = 9; y < h - 6; y += 5) box(w + 0.2, 1.6, w + 0.2, neon[2], -112, y, z);
+  bands(-112, z, w, w, [6, h]);
+  box(0.4, 4, 7, M.dark, -112 - w / 2 - 0.1, 2, z);
+  sign(name, w - 2, 4, -112 - w / 2 - 0.5, h - 3, z, -Math.PI / 2, '#120b24', col);
+  solid(-112, z, w, w, h);
+}
+// Air mancur, dadu raksasa, roda roulette
+cyl(5, 5.4, 0.9, gold, -176, 0.45, 150, 24); cyl(4.4, 4.4, 0.2, M.blue, -176, 0.95, 150, 24);
+cyl(0.4, 0.7, 4, M.white, -176, 2.4, 150); addCollider({ x: -176, z: 150, r: 5.4, h: 1 });
+for (const [x, z, s, ry] of [[-176, 208, 4, 0.5], [-175, 214, 2.6, -0.3]]) {
+  box(s, s, s, M.white, x, s / 2 + 0.1, z, ry);
+  for (const [a, b] of [[-0.25, -0.25], [0, 0], [0.25, 0.25]]) {
+    const dx = a * s * Math.cos(ry) + b * s * Math.sin(ry), dz = -a * s * Math.sin(ry) + b * s * Math.cos(ry);
+    cyl(s * 0.09, s * 0.09, 0.1, M.dark, x + dx, s + 0.14, z + dz, 10);
+  }
+  solid(x, z, s, s, s);
+}
+cyl(6, 6, 1, M.wood, -141, 0.6, 180, 32);
+for (let i = 0; i < 16; i++) {
+  const a = i * Math.PI / 8;
+  box(1.5, 0.15, 1.9, i % 2 ? M.red : M.dark, -141 + Math.sin(a) * 4.4, 1.17, 180 + Math.cos(a) * 4.4, a);
+}
+cyl(1.2, 2, 2.4, gold, -141, 1.6, 180); addCollider({ x: -141, z: 180, r: 6, h: 3 });
+// Gerbang di atas jalan
+for (const x of [-169, -151]) { box(1.6, 11, 1.6, gold, x, 5.5, 134); solid(x, 134, 1.6, 1.6, 11); }
+box(19.6, 3.6, 0.8, night, -160, 10.4, 134); box(20, 0.35, 1, neon[0], -160, 12.4, 134);
+sign('ZONA KASINO', 18, 3, -160, 10.4, 134.45, 0); sign('ZONA KASINO', 18, 3, -160, 10.4, 133.55, Math.PI);
+// Pohon palem
+const leaf = mat(0x2f8f4e);
+for (let z = 144; z <= 224; z += 20) for (const x of [-169.5, -150.5]) {
+  cyl(0.25, 0.4, 7, M.wood, x, 3.5, z, 6);
+  for (let k = 0; k < 6; k++) {
+    const g = new THREE.BoxGeometry(3.4, 0.12, 0.8); g.translate(1.6, 0, 0); g.rotateZ(-0.3);
+    put(g, leaf, x, 7.2, z, k * Math.PI / 3);
+  }
+  addCollider({ x, z, r: 0.4, h: 7 });
+}
+
+/* ----- Bandara ----- */
+const asphalt = flat(0x3b3f46), apron = flat(0x9ca0a6);
+plane(-470, -390, -170, 170, apron, 0.02);
+plane(-560, -520, -290, 290, asphalt, 0.04);
+for (const z of [-150, 150]) plane(-520, -470, z - 9, z + 9, asphalt, 0.03);
+plane(-390, -337, -70, 70, M.cityFloor, 0.02);
+// Marka landasan
+for (let z = -230; z <= 230; z += 24) box(0.9, 0.04, 12, M.line, -540, 0.07, z);
+for (const z of [-272, 272]) for (let x = -555; x <= -525; x += 5) if (Math.abs(x + 540) > 1) box(2, 0.04, 16, M.line, x, 0.07, z);
+for (const x of [-558, -522]) box(0.6, 0.04, 576, M.line, x, 0.07, 0);
+for (let z = -285; z <= 285; z += 30) for (const x of [-562, -518]) box(0.5, 0.5, 0.5, M.lamp, x, 0.3, z);
+for (const z of [-150, 150]) box(50, 0.04, 0.5, M.yellow, -495, 0.08, z);
+for (const [text, z, turn] of [['36', 250, 0], ['18', -250, Math.PI]]) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'); g.fillStyle = '#f1f1ea'; g.font = '900 88px sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 68);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(-540, 0.12, z); scene.add(m);
+}
+// Terminal dan menara pengawas
+box(26, 13, 96, pick(facades), -374, 6.5, 0, 0, 12); box(30, 1, 102, M.white, -374, 13.5, 0);
+box(0.4, 5, 80, mat(0x5fa8d3), -387.2, 2.8, 0); box(0.4, 5, 14, M.dark, -360.8, 2.5, 0);
+solid(-374, 0, 26, 96, 14);
+sign('BANDARA KOTA SUNGAI', 46, 5, -360.5, 10, 0, Math.PI / 2, '#0d3b66', '#ffffff');
+cyl(3, 4, 30, M.white, -374, 15, 88); cyl(7, 5, 6, mat(0x35617f), -374, 33, 88, 10); cyl(7.4, 7.4, 1, M.red, -374, 36.5, 88, 10);
+cyl(0.15, 0.15, 7, M.dark, -374, 40, 88, 6); addCollider({ x: -374, z: 88, r: 4, h: 37 });
+// Hanggar
+for (const z of [-225, 225]) {
+  const g = new THREE.CylinderGeometry(24, 24, 46, 20, 1, false, 0, Math.PI);
+  g.rotateZ(Math.PI / 2); g.scale(1, 0.65, 1);
+  put(g, M.metal, -415, 0, z);
+  box(0.6, 10, 30, M.dark, -438.2, 5, z);
+  solid(-415, z, 46, 48, 15.6);
+  sign(z < 0 ? 'HANGGAR A' : 'HANGGAR B', 22, 3.5, -438.8, 12.5, z, -Math.PI / 2, '#24354d', '#ffffff');
+}
+// Pagar pembatas, terbuka di dua jalan masuk
+for (const [z0, z1] of [[-300, -132], [-108, 108], [132, 300]]) {
+  for (let z = z0; z <= z1; z += 6) box(0.25, 2, 0.25, M.dark, -305, 1, z);
+  for (const y of [1, 1.9]) box(0.15, 0.12, z1 - z0, M.metal, -305, y, (z0 + z1) / 2);
+  addCollider({ x0: -305.4, x1: -304.6, z0, z1, h: 2 });
+}
+// Pesawat (hidung mengarah ke +z pada model)
+function makePlane(color) {
+  const g = new THREE.Group(), body = mat(0xf2f4f7), paint = mat(color);
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+  const tube = (r1, r2, len) => { const t = new THREE.CylinderGeometry(r1, r2, len, 14); t.rotateX(Math.PI / 2); return t; };
+  add(tube(2.2, 2.2, 24), body, 0, 4, 0); add(tube(0.4, 2.2, 5), body, 0, 4, 14.5); add(tube(2.2, 0.6, 8), body, 0, 4, -16);
+  add(new THREE.BoxGeometry(34, 0.4, 5), body, 0, 3.4, 0);
+  add(new THREE.BoxGeometry(13, 0.3, 3), body, 0, 4.6, -17);
+  add(new THREE.BoxGeometry(0.4, 7, 4), paint, 0, 8, -17);
+  add(new THREE.BoxGeometry(4.5, 0.5, 20), paint, 0, 4, 0).scale.set(1, 1, 1);
+  for (const x of [-8, 8]) add(tube(1.2, 1.2, 5), paint, x, 2.2, 1);
+  for (const [x, z] of [[-3, -1], [3, -1], [0, 11]]) add(new THREE.BoxGeometry(0.5, 2.4, 0.9), M.dark, x, 1.1, z);
+  scene.add(g); return g;
+}
+[[-120, 0xd9362b], [0, 0x1f6fd1], [120, 0x20a060]].forEach(([z, color]) => {
+  const p = makePlane(color); p.position.set(-428, 0, z); p.rotation.y = Math.PI / 2;
+  solid(-428, z, 34, 4.4, 8); // badan pesawat
+});
+// Satu pesawat terus mendarat lalu lepas landas lagi
+const flyer = makePlane(0xf2b705);
+function updateFlyer(t) {
+  const u = (t % 36) / 36, z = 750 - u * 1600;
+  const y = z > 220 ? (z - 220) * 0.2 : z < -80 ? (-80 - z) * 0.22 : 0;
+  flyer.position.set(-540, y, z);
+  flyer.rotation.set(z > 220 ? 0.05 : z < -80 ? -0.2 : 0, Math.PI, 0, 'YXZ');
+}
 
 /* ----- Hutan ----- */
 for (let i = 0; i < 1500 && trees.length < 900; i++) {
@@ -590,6 +743,9 @@ function trafficPose(c) {
 }
 traffic.forEach(trafficPose);
 const cars = parked.concat(traffic);
+for (const [color, x, z, h] of [[0xffd34d, -180, 172, 0], [0xff2e88, -180, 188, 0], [0x1f6fd1, -345, -40, 0], [0xeeeeee, -345, 40, 0], [0xf2b705, -450, 60, Math.PI]]) {
+  const c = makeCar(color, x, z, h); parked.push(c); cars.push(c);
+}
 
 function makePerson(shirt) {
   const g = new THREE.Group(), skin = mat(0xc98e64), pants = mat(0x2d3a55), top = mat(shirt);
@@ -787,11 +943,14 @@ function updateCamera(dt) {
 }
 
 /* ========== 8. PETA KECIL DAN HUD ========== */
-const mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = 600;
+const mapBase = document.createElement('canvas'); mapBase.width = 900; mapBase.height = 600;
 {
   const g = mapBase.getContext('2d');
-  const rect = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(x0 + 300, z0 + 300, x1 - x0, z1 - z0); };
+  const rect = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(x0 + 600, z0 + 300, x1 - x0, z1 - z0); };
   rect(-300, -300, 40, 300, '#8f8d86'); rect(80, -300, 300, 0, '#a58f6d'); rect(80, 0, 300, 300, '#3f6b35');
+  rect(-600, -300, -300, 300, '#5d8a48'); rect(-470, -170, -390, 170, '#a9adb3'); rect(-560, -290, -520, 290, '#2b2f36');
+  for (const z of [-150, 150]) rect(-520, z - 9, -470, z + 9, '#2b2f36');
+  rect(CASINO.x0, CASINO.z0, CASINO.x1, CASINO.z1, '#8a3d74');
   rect(park.x0, park.z0, park.x1, park.z1, '#5d9444'); rect(40, -300, 80, 300, '#2b86b8');
   for (const list of grid.values()) for (const c of list) if (c.r === undefined && c.h > 2) rect(c.x0, c.z0, c.x1, c.z1, '#585c66');
   for (const [a, b, c, d] of ROADS) rect(a - 7, b - 7, c + 7, d + 7, '#e8e6df');
@@ -799,10 +958,10 @@ const mapBase = document.createElement('canvas'); mapBase.width = mapBase.height
 const mini = $('minimap'), mg = mini.getContext('2d');
 function drawMap() {
   const p = player.g.position, big = mini.classList.contains('big');
-  const span = big ? 600 : 180, k = 360 / span;
-  const ox = big ? -300 : p.x - span / 2, oz = big ? -300 : p.z - span / 2;
+  const span = big ? 900 : 180, k = 360 / span;
+  const ox = big ? -600 : p.x - span / 2, oz = big ? -450 : p.z - span / 2;
   mg.fillStyle = '#16202e'; mg.fillRect(0, 0, 360, 360);
-  mg.drawImage(mapBase, -(ox + 300) * k, -(oz + 300) * k, 600 * k, 600 * k);
+  mg.drawImage(mapBase, -(ox + 600) * k, -(oz + 300) * k, 900 * k, 600 * k);
   mg.fillStyle = '#ff5a4d';
   for (const c of cars) mg.fillRect((c.pos.x - ox) * k - 3, (c.pos.z - oz) * k - 3, 6, 6);
   const h = player.car ? player.car.heading : player.g.rotation.y;
@@ -812,6 +971,9 @@ function drawMap() {
   mg.stroke(); mg.fill(); mg.restore();
 }
 function placeName(p) {
+  if (p.x < -515 && p.x > -565) return 'Landasan Udara';
+  if (p.x < -305) return 'Bandara';
+  if (p.x > CASINO.x0 && p.x < CASINO.x1 && p.z > CASINO.z0 && p.z < CASINO.z1) return 'Zona Kasino';
   if (p.x > RIVER.x0 - 2 && p.x < RIVER.x1 + 2) return BRIDGES.some(z => Math.abs(p.z - z) < 10) ? 'Jembatan Merah' : 'Tepi Sungai';
   if (p.x > RIVER.x1) return p.z < 0 ? 'Kawasan Industri' : 'Hutan Timur';
   if (p.x > park.x0 && p.x < park.x1 && p.z > park.z0 && p.z < park.z1) return 'Taman Kota';
@@ -838,6 +1000,8 @@ function step(dt) {
     w.g.position.z = w.z; w.g.rotation.y = w.dir > 0 ? 0 : Math.PI;
     swing(w.g, w.phase, near ? 0 : 0.5);
   }
+  updateFlyer(clock);
+  neon.forEach((m, i) => m.color.setHSL((Math.floor(clock * 2) * 0.13 + i / 3) % 1, 1, 0.6));
   for (const s of smoke) {
     s.t = (s.t + dt * 0.16) % 1;
     s.m.position.set(s.x + s.t * 14, s.y + s.t * 18, s.z);
