@@ -123,6 +123,22 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
   #hudButtons { bottom:auto; top:110px; left:16px; transform:none }
   #chat { bottom:auto; top:16px }
 }
+/* Menu dan Chat menempel di bawah panel info, jadi tidak menutupi apa pun */
+#topLeft { position:fixed; left:16px; top:calc(16px + env(safe-area-inset-top,0px)); display:flex; flex-direction:column; align-items:flex-start; gap:8px; max-width:calc(100vw - 210px) }
+#topLeft #place { position:static; max-width:100% }
+#topLeft #hudButtons { position:static; transform:none; display:flex; gap:6px }
+#topLeft #hudButtons button { padding:6px 12px; font-size:13px; background:var(--panel) }
+@media (pointer:coarse) {
+  #minimap:not(.big) { width:132px; height:132px }
+  #speed { top:165px }
+  #topLeft { max-width:calc(100vw - 172px) }
+}
+/* HP posisi mendatar: tombol aksi berjajar di bawah */
+@media (pointer:coarse) and (max-height:520px) {
+  #minimap:not(.big) { width:104px; height:104px }
+  #buttons { flex-direction:row }
+  #speed { top:calc(16px + env(safe-area-inset-top,0px)); right:132px }
+}
 </style>
 </head>
 <body>
@@ -130,13 +146,16 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
 <canvas id="game"></canvas>
 
 <div id="hud" hidden>
+  <div id="topLeft">
   <div id="place"><span id="placeName">Kota</span><b id="money">Rp360</b><small id="hint"></small><small id="session"></small></div>
-  <canvas id="minimap" width="360" height="360" aria-label="Peta kecil"></canvas>
-  <div id="speed" hidden><b id="kmh">0</b> km/j<small id="carInfo"></small></div>
   <div id="hudButtons">
     <button id="menuBtn">Menu</button>
     <button id="chatBtnHud">Chat</button>
   </div>
+  </div>
+  <canvas id="minimap" width="360" height="360" aria-label="Peta kecil"></canvas>
+  <div id="speed" hidden><b id="kmh">0</b> km/j<small id="carInfo"></small></div>
+  
   <div id="touch">
     <div id="stick"><i></i></div>
     <div id="buttons">
@@ -1407,7 +1426,7 @@ function updateHud() {
     : !inside && nearestCar() ? (nearestCar().model ? 'E: naik ' + nearestCar().model.nama : 'E: naik mobil')
     : !inside && [...remotes.values()].some(r => cars[r.state.car]?.model && r.car && dist2D(player.g.position, r.car.g.position) < 4.5) ? 'E: ikut sebagai penumpang' : '';
   const sv = riding ? riding.car : player.car?.model ? cars.indexOf(player.car) : -1;
-  $('carInfo').textContent = sv >= 0 ? `${SEVIAN.nama}, ${SEVIAN.jenis}, ${1 + ridersOf(sv) }/${SEVIAN.kursi} orang` : '';
+  $('carInfo').textContent = sv >= 0 ? SEVIAN.nama : '';
   if (riding) { $('speed').hidden = false; $('kmh').textContent = Math.round((remotes.get(riding.id)?.speed || 0) * 3.6); }
   $('money').textContent = 'Rp' + money.toLocaleString('id-ID');
   const eButton = document.querySelector('#buttons [data-key=KeyE]'), eText = atDoor ? (inside ? 'Keluar' : 'Masuk') : 'Mobil';
@@ -1954,19 +1973,4 @@ $('chatForm').onsubmit = e => {
   if (text && current?.session) current.session.sendChat(text);
   $('chatText').value = '';
 };
-$('hudButtons').addEventListener('click', () => { if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); });
-addEventListener('keydown', e => {
-  if ($('joinDialog').open) return;
-  if (e.code === 'Escape') {
-    if (!$('chat').hidden) toggleChat(false);
-    else if (game.isPlaying()) $('menu').hidden ? openMenu() : closeMenu();
-  } else if (e.code === 'KeyT' && game.isPlaying() && $('menu').hidden && !e.target.closest('input')) {
-    e.preventDefault(); toggleChat(true);
-  }
-});
-
-showTab('offline');
-})();
-</script>
-</body>
-</html>
+$('hudButtons').addEventListener('click', () => { if (document.activeElement
