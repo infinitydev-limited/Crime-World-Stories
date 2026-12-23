@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  KOTA SUNGAI v0.5 (satu file)
+  CRIME WORLD STORIES v0.7 (satu file)
   Firebase: cari "FIREBASE_CONFIG" untuk menempel konfigurasi.
   Aturan Realtime Database (salin ke tab Rules di Firebase Console):
 
@@ -58,7 +58,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kota Sungai</title>
+<title>Crime World Stories</title>
 <style>
 :root { --ink:#f4f7fb; --panel:rgba(16,26,40,.82); --accent:#ffb000; color-scheme:dark }
 * { box-sizing:border-box }
@@ -148,7 +148,7 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
 
 <div id="menu">
   <header>
-    <h1>Kota Sungai <small>v0.5</small></h1>
+    <h1>Crime World Stories <small>v0.7</small></h1>
     <nav aria-label="Navbar utama">
       <button data-tab="offline">Main Offline</button>
       <button data-tab="online">Main Online</button>
@@ -316,8 +316,8 @@ function pushOut(pos, radius) {
     const d = Math.hypot(dx, dz);
     if (d < min && d > 1e-6) { pos.x += dx / d * (min - d); pos.z += dz / d * (min - d); hit = true; }
   }
-  pos.x = Math.max(-598, Math.min(298, pos.x));
-  pos.z = Math.max(-298, Math.min(298, pos.z));
+  pos.x = Math.max(-598, Math.min(598, pos.x));
+  pos.z = Math.max(-298, Math.min(998, pos.z));
   return hit;
 }
 
@@ -373,6 +373,14 @@ for (const z of [-240, 0, 240]) ROADS.push([-240, z, 0, z]);
 // jalan menuju bandara
 ROADS.push([-330, -120, -240, -120], [-330, 120, -240, 120], [-330, -120, -330, 120]);
 ROADS.push([-240, -120, 240, -120], [-240, 120, 240, 120], [140, 0, 240, 0], [140, -240, 240, -240], [140, 240, 240, 240]);
+ROADS.push(
+  [240, -240, 470, -240], [240, -120, 470, -120], [470, -240, 470, -120], // Pelabuhan Niaga
+  [240, 0, 440, 0], [240, 120, 440, 120], [240, 240, 440, 240], [440, 0, 440, 560], // wilayah timur
+  [-240, 240, -240, 560], [-80, 240, -80, 940], [140, 240, 140, 560], [-440, 420, -440, 560], // selatan
+  [-440, 420, 440, 420], [-440, 560, 0, 560], [140, 560, 440, 560],
+  [-400, 740, -400, 940], [-280, 740, -280, 940], [-180, 740, -180, 940], [0, 740, 0, 940], // Kota Aregon
+  [-400, 740, 0, 740], [-400, 840, 0, 840], [-400, 940, 0, 940]
+);
 
 const plane = (x0, x1, z0, z1, material, y) => box(x1 - x0, 0.1, z1 - z0, material, (x0 + x1) / 2, y - 0.05, (z0 + z1) / 2);
 plane(-300, RIVER.x0, -300, 300, M.cityFloor, 0);
@@ -626,7 +634,7 @@ for (const [text, z, turn] of [['36', 250, 0], ['18', -250, Math.PI]]) {
 box(26, 13, 96, pick(facades), -374, 6.5, 0, 0, 12); box(30, 1, 102, M.white, -374, 13.5, 0);
 box(0.4, 5, 80, mat(0x5fa8d3), -387.2, 2.8, 0); box(0.4, 5, 14, M.dark, -360.8, 2.5, 0);
 solid(-374, 0, 26, 96, 14);
-sign('BANDARA KOTA SUNGAI', 46, 5, -360.5, 10, 0, Math.PI / 2, '#0d3b66', '#ffffff');
+sign('BANDARA KOTA AMERDOM', 46, 5, -360.5, 10, 0, Math.PI / 2, '#0d3b66', '#ffffff');
 cyl(3, 4, 30, M.white, -374, 15, 88); cyl(7, 5, 6, mat(0x35617f), -374, 33, 88, 10); cyl(7.4, 7.4, 1, M.red, -374, 36.5, 88, 10);
 cyl(0.15, 0.15, 7, M.dark, -374, 40, 88, 6); addCollider({ x: -374, z: 88, r: 4, h: 37 });
 // Hanggar
@@ -691,6 +699,127 @@ trees.forEach(([x, z, s], i) => {
   crown.setColorAt(i, col.setHSL(rand(0.27, 0.36), 0.45, rand(0.22, 0.34)));
 });
 for (const m of [trunk, crown]) { m.castShadow = true; m.frustumCulled = false; scene.add(m); }
+/* ========== PERLUASAN PETA (v0.6) ========== */
+const ground = (x0, x1, z0, z1, m, y = 0) => box(x1 - x0, 0.1, z1 - z0, m, (x0 + x1) / 2, y - 0.05, (z0 + z1) / 2);
+const wallOnly = (x0, x1, z0, z1) => addCollider({ x0, x1, z0, z1, h: 0 }); // penghalang air
+const concrete = flat(0x9a9c9f);
+ground(-600, 40, 300, 1000, M.grass);
+ground(80, 520, 300, 1000, M.grass);
+ground(300, 520, -300, 300, M.cityFloor);
+
+// Sungai diteruskan ke selatan, dengan satu jembatan di z = 420
+box(40, 0.2, 700, M.bank, 60, -5, 650);
+box(1, 5, 700, M.bank, 39.5, -2.56, 650); box(1, 5, 700, M.bank, 80.5, -2.56, 650);
+const riverSouth = new THREE.Mesh(new THREE.PlaneGeometry(40, 700), mat(0x2b86b8, { transparent: true, opacity: 0.9 }));
+riverSouth.rotation.x = -Math.PI / 2; riverSouth.position.set(60, -2.4, 650); scene.add(riverSouth);
+wallOnly(40, 80, 300, 411); wallOnly(40, 80, 429, 1000);
+BRIDGES.push(420);
+box(42, 1, 18, M.bridge, 60, -0.5, 420);
+for (const s of [-8.6, 8.6]) {
+  box(42, 1.2, 0.5, M.red, 60, 0.6, 420 + s);
+  addCollider({ x0: 40, x1: 80, z0: 420 + s - 0.4, z1: 420 + s + 0.4, h: 1.2 });
+}
+
+/* ----- Pelabuhan Niaga ----- */
+const PORT = { x0: 330, x1: 520, z0: -290, z1: -40 };
+const seaFloor = mat(0x3a4a55);
+box(180, 0.2, 1300, seaFloor, 610, -8, 350);
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(180, 1300), mat(0x1f6f9e, { transparent: true, opacity: 0.92 }));
+sea.rotation.x = -Math.PI / 2; sea.position.set(610, -2.4, 350); scene.add(sea);
+box(1, 8, 1300, concrete, 520.5, -4.05, 350); // tembok laut
+wallOnly(520, 700, -300, -34); wallOnly(520, 700, -16, 1000); wallOnly(565, 700, -34, -16);
+ground(330, 520, -290, -40, M.road, 0.03);
+ground(490, 520, -290, -40, concrete, 0.06); // dermaga beton
+for (let z = -282; z <= -46; z += 12) { cyl(0.45, 0.6, 0.9, M.dark, 518, 0.45, z, 8); box(0.6, 0.04, 8, M.yellow, 492, 0.12, z); }
+// Dermaga kayu yang bisa dijalani
+box(46, 0.5, 18, M.wood, 543, -0.25, -25);
+for (let x = 524; x <= 565; x += 8) for (const z of [-33, -17]) { cyl(0.4, 0.4, 8, M.wood, x, -3.5, z, 8); box(0.3, 1, 0.3, M.wood, x, 0.5, z); }
+
+// Pagar, dengan celah gerbang masuk (z=-240) dan keluar (z=-120)
+const fence = (x0, x1, z0, z1) => {
+  const along = x1 - x0 > z1 - z0, len = along ? x1 - x0 : z1 - z0;
+  for (let t = 0; t <= len; t += 5) box(0.25, 2.2, 0.25, M.dark, along ? x0 + t : x0, 1.1, along ? z0 : z0 + t);
+  for (const y of [1, 2]) box(along ? len : 0.15, 0.12, along ? 0.15 : len, M.metal, (x0 + x1) / 2, y, (z0 + z1) / 2);
+  addCollider({ x0: x0 - 0.3, x1: x1 + 0.3, z0: z0 - 0.3, z1: z1 + 0.3, h: 2.2 });
+};
+for (const [a, b] of [[-290, -252], [-228, -132], [-108, -40]]) fence(330, 330, a, b);
+fence(330, 494, -40, -40); fence(330, 520, -290, -290);
+sign('PELABUHAN NIAGA', 24, 4, 329, 9, -180, -Math.PI / 2, '#0d3b66', '#ffffff');
+for (const z of [-192, -168]) { box(0.6, 8, 0.6, M.dark, 329.6, 4, z); solid(329.6, z, 0.6, 0.6, 8); }
+sign('MASUK', 7, 2, 329, 6, -256, -Math.PI / 2, '#146c43', '#ffffff');
+sign('KELUAR', 7, 2, 329, 6, -136, -Math.PI / 2, '#8a1f1f', '#ffffff');
+for (const z of [-256, -136]) box(0.3, 6, 0.3, M.dark, 329.4, 3, z);
+
+// Tumpukan kontainer dan gudang
+const boxColors = [M.red, M.blue, M.green, M.yellow, M.rust, M.white];
+const stack = (x, z) => {
+  const n = 1 + Math.floor(rand(0, 4));
+  for (let k = 0; k < n; k++) box(12, 3, 3.4, pick(boxColors), x, 1.5 + k * 3.05, z);
+  solid(x, z, 12, 3.4, n * 3);
+};
+for (const x of [350, 368, 432, 450]) for (const z of [-224, -215, -206, -188, -179, -170, -152, -143, -105, -96, -87, -69, -60]) if (x > 400 || z < -130) stack(x, z);
+for (let x = 350; x <= 450; x += 17) stack(x, -270);
+box(44, 11, 36, M.metal, 362, 5.5, -78); box(46, 1, 38, M.roof, 362, 11.5, -78); box(0.4, 6, 12, M.dark, 384.2, 3, -78);
+solid(362, -78, 44, 36, 12);
+sign('GUDANG 1', 16, 3, 384.5, 8.6, -78, Math.PI / 2, '#24354d', '#ffffff');
+
+// Kapal kontainer
+function ship(z, color) {
+  const hull = mat(color);
+  box(32, 8, 76, hull, 541, 1, z);
+  const bow = new THREE.CylinderGeometry(16, 16, 8, 3); // haluan lancip
+  bow.scale(1.1547, 1, 1); put(bow, hull, 541, 1, z + 46);
+  box(32.4, 1.4, 76.4, M.red, 541, -1.6, z);
+  box(30, 0.4, 76, M.roof, 541, 5.2, z);
+  box(24, 13, 11, M.white, 541, 11.5, z - 30); box(30, 3, 7, M.white, 541, 19, z - 30);
+  box(30.2, 1, 7.2, M.dark, 541, 19.4, z - 30); cyl(2, 2.4, 6, M.red, 541, 23.5, z - 32, 10);
+  for (let dx = -12; dx <= 12; dx += 4) for (let dz = -18; dz <= 30; dz += 12) {
+    const n = 1 + Math.floor(rand(0, 3));
+    for (let k = 0; k < n; k++) box(3.6, 3, 11, pick(boxColors), 541 + dx, 6.9 + k * 3.05, z + dz);
+  }
+}
+ship(-230, 0x1c2e4a); ship(-110, 0x4a1c22);
+
+// Crane kontainer di dermaga, muatannya naik turun
+const craneLoads = [];
+for (const z of [-235, -165, -100]) {
+  for (const x of [496, 514]) for (const dz of [-8, 8]) { box(1.4, 30, 1.4, M.yellow, x, 15, z + dz); solid(x, z + dz, 1.4, 1.4, 30); }
+  for (const x of [496, 514]) box(1.2, 1.2, 17, M.yellow, x, 30, z);
+  for (const dz of [-2.5, 2.5]) box(92, 1.6, 0.9, M.yellow, 524, 31, z + dz);
+  box(7, 4, 7, M.white, 500, 34, z);
+  const load = new THREE.Group(); scene.add(load);
+  const cable = part(load, 0.15, 1, 0.15, M.dark, 0, 0, 0);
+  const cargo = part(load, 3.6, 3, 11, pick(boxColors), 0, 0, 0);
+  part(load, 3, 0.8, 3, M.dark, 0, 0, 0);
+  craneLoads.push({ load, cable, cargo, z, phase: rand(0, 6) });
+}
+function updatePort(t) {
+  for (const c of craneLoads) {
+    const a = t * 0.22 + c.phase, x = 523 + Math.sin(a) * 20, drop = 8 + (Math.cos(a * 2) + 1) * 5;
+    c.load.position.set(x, 30, c.z);
+    c.cable.scale.y = drop; c.cable.position.y = -drop / 2; c.cargo.position.y = -drop - 1.5;
+  }
+}
+
+/* ----- Jalan ke Kota Aregon dan lahannya ----- */
+// Lahan siap bangun: tambahkan gedung Kota Aregon di daftar ini nanti
+const CITY2 = { x0: -420, x1: 20, z0: 715, z1: 965 }, CITY2_LOTS = [];
+ground(CITY2.x0, CITY2.x1, CITY2.z0, CITY2.z1, M.cityFloor, 0.01);
+const cx = [-400, -280, -180, -80, 0], cz = [740, 840, 940];
+for (let i = 0; i < cx.length - 1; i++) for (let j = 0; j < cz.length - 1; j++) {
+  const x0 = cx[i] + 8, x1 = cx[i + 1] - 8, z0 = cz[j] + 8, z1 = cz[j + 1] - 8;
+  if (x1 - x0 < 20) continue;
+  ground(x0, x1, z0, z1, M.walk, 0.14); // trotoar
+  ground(x0 + 5, x1 - 5, z0 + 5, z1 - 5, M.indFloor, 0.16); // tempat bangunan
+  for (const x of [x0 + 5.5, x1 - 5.5]) for (const z of [z0 + 5.5, z1 - 5.5]) box(1, 0.3, 1, M.yellow, x, 0.3, z);
+  CITY2_LOTS.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0 - 10, d: z1 - z0 - 10 });
+}
+for (const x of [-89, -71]) { box(1, 9, 1, M.metal, x, 4.5, 690); solid(x, 690, 1, 1, 9); }
+sign('KOTA AREGON', 18, 4, -80, 10, 689.8, Math.PI, '#146c43', '#ffffff');
+sign('KOTA AMERDOM', 18, 4, -80, 10, 690.2, 0, '#146c43', '#ffffff');
+sign('KOTA AREGON LURUS', 14, 3, -96, 5, 405, Math.PI, '#146c43', '#ffffff');
+box(0.4, 5, 0.4, M.metal, -96, 2.5, 405.3);
+
 flush();
 
 // Asap cerobong
@@ -749,6 +878,16 @@ for (const [color, x, z, h] of [[0xffd34d, -180, 172, 0], [0xff2e88, -180, 188, 
   const c = makeCar(color, x, z, h); parked.push(c); cars.push(c);
 }
 
+for (const [x0, x1, z0, z1, n] of [[-240, -80, 420, 560, 3], [-280, -180, 740, 840, 2], [140, 440, 240, 420, 3]]) {
+  const o = 3.5, pts = [[x0 - o, z0 - o], [x1 + o, z0 - o], [x1 + o, z1 + o], [x0 - o, z1 + o]];
+  const lens = pts.map((p, i) => Math.hypot(pts[(i + 1) % 4][0] - p[0], pts[(i + 1) % 4][1] - p[1]));
+  const total = lens.reduce((a, b) => a + b);
+  for (let k = 0; k < n; k++) {
+    const c = makeCar(pick([0xffffff, 0x444a55, 0xb8382e, 0x2d7dd2, 0xe09f3e]), 0, 0, 0);
+    Object.assign(c, { pts, lens, total, s: total * k / n, cruise: rand(9, 13) });
+    trafficPose(c); traffic.push(c); cars.push(c);
+  }
+}
 function makePerson(shirt) {
   const g = new THREE.Group(), skin = mat(0xc98e64), pants = mat(0x2d3a55), top = mat(shirt);
   part(g, 0.8, 0.9, 0.45, top, 0, 1.45, 0);
@@ -1148,13 +1287,17 @@ function updateCamera(dt) {
 }
 
 /* ========== 8. PETA KECIL DAN HUD ========== */
-const mapBase = document.createElement('canvas'); mapBase.width = 900; mapBase.height = 600;
+const mapBase = document.createElement('canvas'); mapBase.width = 1300; mapBase.height = 1300;
 {
   const g = mapBase.getContext('2d');
   const rect = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(x0 + 600, z0 + 300, x1 - x0, z1 - z0); };
   rect(-300, -300, 40, 300, '#8f8d86'); rect(80, -300, 300, 0, '#a58f6d'); rect(80, 0, 300, 300, '#3f6b35');
   rect(-600, -300, -300, 300, '#5d8a48'); rect(-470, -170, -390, 170, '#a9adb3'); rect(-560, -290, -520, 290, '#2b2f36');
   for (const z of [-150, 150]) rect(-520, z - 9, -470, z + 9, '#2b2f36');
+  rect(-600, 300, 520, 1000, '#5d8a48'); rect(300, -300, 520, 300, '#8f8d86'); rect(330, -290, 520, -40, '#6c7077');
+  rect(520, -300, 700, 1000, '#1f6f9e'); rect(520, -34, 565, -16, '#8a6a45'); rect(40, 300, 80, 1000, '#2b86b8');
+  rect(CITY2.x0, CITY2.z0, CITY2.x1, CITY2.z1, '#b3b0a6');
+  for (const l of CITY2_LOTS) rect(l.x - l.w / 2, l.z - l.d / 2, l.x + l.w / 2, l.z + l.d / 2, '#d8cfb4');
   rect(CASINO.x0, CASINO.z0, CASINO.x1, CASINO.z1, '#c9c6bd');
   rect(park.x0, park.z0, park.x1, park.z1, '#5d9444'); rect(40, -300, 80, 300, '#2b86b8');
   for (const list of grid.values()) for (const c of list) if (c.r === undefined && c.h > 2) rect(c.x0, c.z0, c.x1, c.z1, '#585c66');
@@ -1163,10 +1306,10 @@ const mapBase = document.createElement('canvas'); mapBase.width = 900; mapBase.h
 const mini = $('minimap'), mg = mini.getContext('2d');
 function drawMap() {
   const p = player.g.position, big = mini.classList.contains('big');
-  const span = big ? 900 : 180, k = 360 / span;
-  const ox = big ? -600 : p.x - span / 2, oz = big ? -450 : p.z - span / 2;
+  const span = big ? 1300 : 180, k = 360 / span;
+  const ox = big ? -600 : p.x - span / 2, oz = big ? -300 : p.z - span / 2;
   mg.fillStyle = '#16202e'; mg.fillRect(0, 0, 360, 360);
-  mg.drawImage(mapBase, -(ox + 600) * k, -(oz + 300) * k, 900 * k, 600 * k);
+  mg.drawImage(mapBase, -(ox + 600) * k, -(oz + 300) * k, 1300 * k, 1300 * k);
   mg.fillStyle = '#ff5a4d';
   for (const c of cars) mg.fillRect((c.pos.x - ox) * k - 3, (c.pos.z - oz) * k - 3, 6, 6);
   const h = player.car ? player.car.heading : player.g.rotation.y;
@@ -1177,13 +1320,18 @@ function drawMap() {
 }
 function placeName(p) {
   if (inside) return indoorName(p);
+  if (p.x > 520) return p.x < 566 && p.z > -35 && p.z < -15 ? 'Dermaga' : 'Laut';
+  if (p.x > PORT.x0 && p.z > PORT.z0 && p.z < PORT.z1) return p.x > 488 ? 'Dermaga' : 'Pelabuhan Niaga';
+  if (p.x >= CITY2.x0 && p.x <= CITY2.x1 && p.z >= CITY2.z0) return 'Kota Aregon';
+  if (p.z > 300) return p.x > 38 && p.x < 82 ? 'Jembatan Selatan' : p.x > -90 && p.x < -70 && p.z > 560 ? 'Jalan ke Kota Aregon' : 'Wilayah Pengembangan';
+  if (p.x > 300) return 'Wilayah Timur';
   if (p.x < -515 && p.x > -565) return 'Landasan Udara';
   if (p.x < -305) return 'Bandara';
   if (p.x > CASINO.x0 && p.x < CASINO.x1 && p.z > CASINO.z0 && p.z < CASINO.z1) return 'Zona Kasino';
   if (p.x > RIVER.x0 - 2 && p.x < RIVER.x1 + 2) return BRIDGES.some(z => Math.abs(p.z - z) < 10) ? 'Jembatan Merah' : 'Tepi Sungai';
   if (p.x > RIVER.x1) return p.z < 0 ? 'Kawasan Industri' : 'Hutan Timur';
   if (p.x > park.x0 && p.x < park.x1 && p.z > park.z0 && p.z < park.z1) return 'Taman Kota';
-  return 'Pusat Kota';
+  return 'Kota Amerdom';
 }
 function updateHud() {
   $('placeName').textContent = placeName(player.g.position);
@@ -1214,6 +1362,7 @@ function step(dt) {
     swing(w.g, w.phase, near ? 0 : 0.5);
   }
   updateFlyer(clock);
+  updatePort(clock);
   updateGates(dt);
   neon.forEach((m, i) => m.color.setHSL((Math.floor(clock * 2) * 0.13 + i / 3) % 1, 1, 0.6));
   for (const s of smoke) {
@@ -1270,17 +1419,16 @@ function loadState(st) {
 
 // Pemain lain (online)
 /* ----- Pos penjaga dan palang pintu bandara ----- */
-const gates = [-120, 120].map(z => {
-  const x = -305;
+function makeGate(x, z, dir) { // dir: sisi luar gerbang (+1 timur, -1 barat)
   // pos penjaga
-  part(scene, 3, 3, 3, mat(0xe8e6df), x - 2, 1.5, z + 9.8);
-  part(scene, 3.05, 1, 2.2, mat(0x243447), x - 2, 2, z + 9.8);
-  part(scene, 3.8, 0.35, 3.8, mat(0x2f6f9f), x - 2, 3.2, z + 9.8);
-  solid(x - 2, z + 9.8, 3, 3, 3.4);
-  sign('POS JAGA', 3, 0.8, x - 0.4, 2.9, z + 9.8, Math.PI / 2, '#0d3b66', '#ffffff');
+  part(scene, 3, 3, 3, mat(0xe8e6df), x - 2 * dir, 1.5, z + 9.8);
+  part(scene, 3.05, 1, 2.2, mat(0x243447), x - 2 * dir, 2, z + 9.8);
+  part(scene, 3.8, 0.35, 3.8, mat(0x2f6f9f), x - 2 * dir, 3.2, z + 9.8);
+  solid(x - 2 * dir, z + 9.8, 3, 3, 3.4);
+  sign('POS JAGA', 3, 0.8, x - 0.4 * dir, 2.9, z + 9.8, dir * Math.PI / 2, '#0d3b66', '#ffffff');
   const guard = makePerson(0x23406e);
-  guard.position.set(x + 2, 0, z + 9.8); guard.rotation.y = Math.PI / 2;
-  addCollider({ x: x + 2, z: z + 9.8, r: 0.4, h: 2.5 });
+  guard.position.set(x + 2 * dir, 0, z + 9.8); guard.rotation.y = dir * Math.PI / 2;
+  addCollider({ x: x + 2 * dir, z: z + 9.8, r: 0.4, h: 2.5 });
   // tiang dan pembatas; celah sempit di sampingnya untuk pejalan kaki
   part(scene, 0.8, 1.6, 0.8, M.yellow, x, 0.8, z - 8);
   solid(x, z - 8, 0.8, 0.8, 1.6);
@@ -1292,7 +1440,8 @@ const gates = [-120, 120].map(z => {
   const bar = { x0: x - 0.3, x1: x + 0.3, z0: z - 7.6, z1: z + 7.6, h: 1.4, off: false };
   addCollider(bar);
   return { x, z, arm, bar, angle: 0 };
-});
+}
+const gates = [makeGate(-305, -120, 1), makeGate(-305, 120, 1), makeGate(330, -240, -1), makeGate(330, -120, -1)];
 function updateGates(dt) {
   const vehicles = cars.map(c => c.pos);
   for (const r of remotes.values()) if (r.car && r.car.g.visible) vehicles.push(r.car.g.position);
@@ -1366,7 +1515,7 @@ function applySettings(o) {
 }
 
 window.kotaSungai = {
-  indoor, isInside: () => inside, gates, player, cars, step, renderer, scene, camera, keys, remotes,
+  CITY2_LOTS, indoor, isInside: () => inside, gates, player, cars, step, renderer, scene, camera, keys, remotes,
   getState, loadState, resetWorld, setRemotes, applySettings, placeName,
   play(isOnline) { playing = true; online = isOnline; inputLocked = false; $('hud').hidden = false; },
   stop() { playing = false; online = false; setRemotes([]); $('hud').hidden = true; resetWorld(); },
