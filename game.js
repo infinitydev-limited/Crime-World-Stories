@@ -1,4 +1,4 @@
-// CRIME WORLD STORIES v0.9 - game.js
+// CRIME WORLD STORIES v10.1 - game.js
 // Tempel konfigurasi dari Firebase Console di sini (Project settings > Your apps > Web).
 // Selama nilainya null, mode online hanya berjalan antar-tab di browser yang sama (mode uji).
 //
@@ -704,6 +704,64 @@ function makePerson(shirt) {
   g.userData.limbs = [limb(-0.22, 1, 1, pants), limb(0.22, 1, 1, pants), limb(-0.56, 1.85, 0.85, skin), limb(0.56, 1.85, 0.85, skin)];
   scene.add(g); return g;
 }
+/* ----- NPC Polisi (baru wujud, belum mengejar) ----- */
+let polisiBack = null; // tulisan di punggung seragam, dibuat sekali
+function makePolice(female) {
+  if (!polisiBack) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 40;
+    const g = c.getContext('2d'); g.fillStyle = '#f4e7c3'; g.font = '900 30px sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLISI', 64, 22);
+    polisiBack = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true });
+  }
+  const g = makePerson(0x9c8455), dark = mat(0x4a3726), gold = mat(0xf2c230, { emissive: 0x4a3800 }), hair = mat(0x1b120c);
+  const [legL, legR, armL, armR] = g.userData.limbs;
+  g.children[2].visible = false; // ganti topi biasa dengan topi dinas
+  for (const leg of [legL, legR]) { leg.children[0].material = dark; part(leg, 0.32, 0.22, 0.44, M.dark, 0, -0.9, 0.06); }
+  for (const arm of [armL, armR]) part(arm, 0.34, 0.4, 0.36, g.children[0].material, 0, -0.18, 0); // lengan seragam
+  part(g, 0.66, 0.2, 0.66, dark, 0, 2.55, 0);       // topi
+  part(g, 0.66, 0.07, 0.24, M.dark, 0, 2.48, 0.42); // lidah topi
+  part(g, 0.16, 0.12, 0.04, gold, 0, 2.56, 0.34);
+  part(g, 0.82, 0.14, 0.47, M.dark, 0, 1.06, 0);    // sabuk
+  part(g, 0.14, 0.12, 0.04, gold, 0, 1.06, 0.25);
+  part(g, 0.15, 0.18, 0.03, gold, -0.2, 1.67, 0.24); // lencana
+  for (const x of [-0.3, 0.3]) part(g, 0.24, 0.08, 0.4, dark, x, 1.93, 0); // pundak
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.22), polisiBack);
+  back.position.set(0, 1.62, -0.232); back.rotation.y = Math.PI; g.add(back);
+  if (female) {
+    part(g, 0.6, 0.5, 0.14, hair, 0, 2.2, -0.31);   // rambut belakang
+    part(g, 0.3, 0.3, 0.3, hair, 0, 1.99, -0.42);   // sanggul
+    for (const x of [-0.3, 0.3]) part(g, 0.08, 0.34, 0.34, hair, x, 2.27, -0.05);
+    g.children[0].scale.x = 0.9;
+  }
+  g.userData.police = female ? 'wanita' : 'pria';
+  return g;
+}
+// Polisi patroli: berkeliling di trotoar sekeliling blok, tidak menyeberang jalan
+const patrols = [
+  [-70.5, -9.5, 9.5, 110.5], [-150.5, -89.5, 9.5, 110.5], [-230.5, -169.5, -110.5, -9.5],
+  [-70.5, -9.5, -230.5, -129.5], [-70.5, -9.5, 129.5, 230.5], [-150.5, -89.5, -110.5, -9.5],
+  [-269.5, -250.5, 9.5, 110.5],                                   // tepi barat kota
+  [-389.5, -290.5, 750.5, 829.5], [-169.5, -90.5, 750.5, 829.5], [-69.5, -10.5, 850.5, 929.5] // Kota Aregon
+].map(([x0, x1, z0, z1], i) => {
+  const pts = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  const g = makePolice(i % 2 === 1);
+  const c = { g, pts, next: 1, phase: i };
+  g.position.set(x0, 0, z0);
+  return c;
+});
+function updatePolice(dt) {
+  for (const c of patrols) {
+    const p = c.g.position, [tx, tz] = c.pts[c.next];
+    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    const near = !inside && dist2D(p, player.g.position) < 1.8; // berhenti jika terhalang pemain
+    if (!near) {
+      const step = Math.min(d, 1.6 * dt);
+      if (d > 0.05) { p.x += dx / d * step; p.z += dz / d * step; c.g.rotation.y = Math.atan2(dx, dz); c.phase += dt * 5; }
+      else c.next = (c.next + 1) % c.pts.length;
+    }
+    swing(c.g, c.phase, near ? 0 : 0.5);
+  }
+}
 function swing(person, phase, amount) {
   const a = Math.sin(phase) * amount, l = person.userData.limbs;
   l[0].rotation.x = a; l[1].rotation.x = -a; l[2].rotation.x = -a; l[3].rotation.x = a;
@@ -957,7 +1015,37 @@ function indoorName(p) {
 
 /* ========== 7. LOGIKA ========== */
 const dist2D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const nearestCar = () => cars.filter(c => dist2D(c.pos, player.g.position) < 4.5)
+/* ----- Sinkronisasi kendaraan antar pemain -----
+   Semua HP punya daftar mobil yang sama (urutan dan warnanya), jadi pemain lain menggerakkan mobil
+   yang sama, bukan salinan. Mobil yang pernah dipakai diberi "klaim" [v, tag]; klaim terbaru yang berlaku.
+   Posisinya ikut dikirim, sehingga mobil tetap ada setelah ditinggalkan, juga untuk pemain yang baru masuk. */
+const takenByOther = i => [...remotes.values()].some(r => r.state.car === i);
+const newer = (v, tag, c) => v > (c.v || 0) || (v === (c.v || 0) && tag > (c.tag || 0));
+function leaveTraffic(c) {
+  const i = traffic.indexOf(c);
+  if (i >= 0) { traffic.splice(i, 1); parked.push(c); }
+}
+function claim(c) { c.v = (c.v || 0) + 1; c.tag = 1 + Math.floor(Math.random() * 1e9); }
+function vehicleState() {
+  const out = {};
+  cars.forEach((c, i) => { if (c.v) out['c' + i] = [+c.pos.x.toFixed(2), +c.pos.z.toFixed(2), +c.heading.toFixed(3), c.v, c.tag]; });
+  return out;
+}
+function applyVehicles(veh) {
+  for (const [key, a] of Object.entries(veh || {})) {
+    const c = cars[+key.slice(1)];
+    if (!c || !Array.isArray(a) || !a.every(Number.isFinite) || !newer(a[3], a[4], c)) continue;
+    if (player.car === c) { // pemain lain lebih dulu memakai mobil ini
+      const p = player.g.position;
+      p.set(p.x - Math.cos(c.heading) * 2.6, 0, p.z + Math.sin(c.heading) * 2.6); pushOut(p, 0.5);
+      player.car = null; player.g.visible = true;
+    }
+    leaveTraffic(c);
+    c.v = a[3]; c.tag = a[4]; c.speed = 0;
+    c.pos.set(a[0], 0, a[1]); c.heading = c.g.rotation.y = a[2];
+  }
+}
+const nearestCar = () => cars.filter((c, i) => !takenByOther(i) && dist2D(c.pos, player.g.position) < 4.5)
   .sort((a, b) => dist2D(a.pos, player.g.position) - dist2D(b.pos, player.g.position))[0];
 
 function toggleCar() {
@@ -970,7 +1058,7 @@ function toggleCar() {
   if (!player.car) { // ikut sebagai penumpang di Sevian pemain lain
     for (const [id, r] of remotes) {
       const car = r.state.car;
-      if (!cars[car]?.model || !r.car || dist2D(p, r.car.g.position) > 4.5) continue;
+      if (!cars[car]?.model || dist2D(p, cars[car].pos) > 4.5) continue;
       if (ridersOf(car) >= SEVIAN.kursi - 1) return;
       riding = { id, car }; player.g.visible = false; player.vy = 0;
       return;
@@ -989,12 +1077,12 @@ function toggleCar() {
       p.set(c.pos.x - Math.cos(c.heading) * 2.4 * side, 0, c.pos.z + Math.sin(c.heading) * 2.4 * side);
       if (!pushOut(p, 0.5)) break;
     }
+    claim(c); // kabarkan posisi parkir terakhir
     player.car = null; player.g.visible = true;
   } else {
     const c = nearestCar();
     if (!c) return;
-    const i = traffic.indexOf(c);
-    if (i >= 0) { traffic.splice(i, 1); parked.push(c); }
+    leaveTraffic(c); claim(c);
     c.speed = 0; player.car = c; player.g.visible = false; player.vy = 0;
   }
 }
@@ -1007,13 +1095,14 @@ function leaveRide() {
 }
 function updateRide() {
   const r = remotes.get(riding.id);
-  if (!r || r.state.car !== riding.car || !r.car) return leaveRide();
-  player.g.position.set(r.car.g.position.x, 0, r.car.g.position.z);
+  if (!r || r.state.car !== riding.car) return leaveRide();
+  const c = cars[riding.car];
+  player.g.position.set(c.pos.x, 0, c.pos.z);
 }
 function respawn() {
   if (riding) { riding = null; player.g.visible = true; }
   if (inside) setInside(false);
-  if (player.car) { player.car.speed = 0; player.car = null; player.g.visible = true; }
+  if (player.car) { player.car.speed = 0; claim(player.car); player.car = null; player.g.visible = true; }
   player.g.position.set(SPAWN.x, 0, SPAWN.z); camYaw = Math.PI; player.vy = 0;
 }
 const axis = (neg, pos) => (pos.some(k => keys[k]) ? 1 : 0) - (neg.some(k => keys[k]) ? 1 : 0);
@@ -1150,6 +1239,8 @@ function drawMap() {
   mg.drawImage(mapBase, -(ox + 600) * k, -(oz + 300) * k, 1300 * k, 1300 * k);
   mg.fillStyle = '#ff5a4d';
   for (const c of cars) { mg.fillStyle = c.model ? '#22e0ff' : '#ff5a4d'; mg.fillRect((c.pos.x - ox) * k - 3, (c.pos.z - oz) * k - 3, c.model ? 8 : 6, c.model ? 8 : 6); }
+  mg.fillStyle = '#3b82f6';
+  for (const g of police.concat(patrols.map(c => c.g))) { mg.beginPath(); mg.arc((g.position.x - ox) * k, (g.position.z - oz) * k, 4, 0, 7); mg.fill(); }
   const h = player.car ? player.car.heading : player.g.rotation.y;
   mg.save(); mg.translate((p.x - ox) * k, (p.z - oz) * k); mg.rotate(Math.PI - h);
   mg.fillStyle = '#ffb000'; mg.strokeStyle = '#16202e'; mg.lineWidth = 3;
@@ -1179,7 +1270,7 @@ function updateHud() {
   $('hint').textContent = atDoor ? (inside ? 'E: keluar dari kasino' : 'E: masuk Kasino Emas')
     : riding ? 'Penumpang. E: turun' : player.car ? 'E: turun dari mobil'
     : !inside && nearestCar() ? (nearestCar().model ? 'E: naik ' + nearestCar().model.nama : 'E: naik mobil')
-    : !inside && [...remotes.values()].some(r => cars[r.state.car]?.model && r.car && dist2D(player.g.position, r.car.g.position) < 4.5) ? 'E: ikut sebagai penumpang' : '';
+    : !inside && [...remotes.values()].some(r => cars[r.state.car]?.model && dist2D(player.g.position, cars[r.state.car].pos) < 4.5) ? 'E: ikut sebagai penumpang' : '';
   const sv = riding ? riding.car : player.car?.model ? cars.indexOf(player.car) : -1;
   $('carInfo').textContent = sv >= 0 ? SEVIAN.nama : '';
   if (riding) { $('speed').hidden = false; $('kmh').textContent = Math.round((remotes.get(riding.id)?.speed || 0) * 3.6); }
@@ -1206,6 +1297,7 @@ function step(dt) {
   }
   updateFlyer(clock);
   updatePort(clock);
+  updatePolice(dt);
   updateGates(dt);
   neon.forEach((m, i) => m.color.setHSL((Math.floor(clock * 2) * 0.13 + i / 3) % 1, 1, 0.6));
   for (const s of smoke) {
@@ -1239,11 +1331,12 @@ function resetWorld() {
     if (i.s !== undefined) i.c.s = i.s;
   }
   respawn();
+  for (const c of cars) c.v = c.tag = 0;
 }
 function getState() {
   const p = player.g.position, c = player.car;
   return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), h: +(c ? c.heading : player.g.rotation.y).toFixed(3),
-    yaw: +camYaw.toFixed(3), car: c ? cars.indexOf(c) : -1, in: inside ? 1 : 0, money, ride: riding ? riding.car : -1 };
+    yaw: +camYaw.toFixed(3), car: c ? cars.indexOf(c) : -1, in: inside ? 1 : 0, money, ride: riding ? riding.car : -1, veh: vehicleState() };
 }
 function loadState(st) {
   resetWorld();
@@ -1262,6 +1355,7 @@ function loadState(st) {
 
 // Pemain lain (online)
 /* ----- Pos penjaga dan palang pintu bandara ----- */
+const police = []; // polisi pos
 function makeGate(x, z, dir) { // dir: sisi luar gerbang (+1 timur, -1 barat)
   // pos penjaga
   part(scene, 3, 3, 3, mat(0xe8e6df), x - 2 * dir, 1.5, z + 9.8);
@@ -1269,7 +1363,8 @@ function makeGate(x, z, dir) { // dir: sisi luar gerbang (+1 timur, -1 barat)
   part(scene, 3.8, 0.35, 3.8, mat(0x2f6f9f), x - 2 * dir, 3.2, z + 9.8);
   solid(x - 2 * dir, z + 9.8, 3, 3, 3.4);
   sign('POS JAGA', 3, 0.8, x - 0.4 * dir, 2.9, z + 9.8, dir * Math.PI / 2, '#0d3b66', '#ffffff');
-  const guard = makePerson(0x23406e);
+  const guard = makePolice(police.length % 2 === 1); // bergantian pria dan wanita
+  police.push(guard);
   guard.position.set(x + 2 * dir, 0, z + 9.8); guard.rotation.y = dir * Math.PI / 2;
   addCollider({ x: x + 2 * dir, z: z + 9.8, r: 0.4, h: 2.5 });
   // tiang dan pembatas; celah sempit di sampingnya untuk pejalan kaki
@@ -1287,7 +1382,6 @@ function makeGate(x, z, dir) { // dir: sisi luar gerbang (+1 timur, -1 barat)
 const gates = [makeGate(-305, -120, 1), makeGate(-305, 120, 1), makeGate(330, -240, -1), makeGate(330, -120, -1)];
 function updateGates(dt) {
   const vehicles = cars.map(c => c.pos);
-  for (const r of remotes.values()) if (r.car && r.car.g.visible) vehicles.push(r.car.g.position);
   for (const g of gates) {
     const near = vehicles.some(p => Math.abs(p.x - g.x) < 20 && Math.abs(p.z - g.z) < 9);
     g.angle = Math.max(0, Math.min(1.45, g.angle + (near ? 4 : -1.2) * dt));
@@ -1309,7 +1403,7 @@ function nameTag(text) {
 function removeRemote(id) {
   const r = remotes.get(id);
   if (!r) return;
-  r.person.parent?.remove(r.person); r.tag.parent?.remove(r.tag); if (r.car) scene.remove(r.car.g);
+  r.person.parent?.remove(r.person); r.tag.parent?.remove(r.tag); 
   remotes.delete(id);
 }
 function setRemotes(list) { // [{id, name, color, state}]
@@ -1321,29 +1415,40 @@ function setRemotes(list) { // [{id, name, color, state}]
     let r = remotes.get(d.id);
     if (!r) {
       const color = /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#4ea8de';
-      r = { color, person: makePerson(color), tag: nameTag(String(d.name).slice(0, 24)), car: null, phase: 0 };
+      r = { color, person: makePerson(color), tag: nameTag(String(d.name).slice(0, 24)), phase: 0 };
       r.person.position.set(st.x, 0, st.z);
       remotes.set(d.id, r);
     }
     r.state = st;
+    applyVehicles(st.veh);
   }
   for (const id of [...remotes.keys()]) if (!seen.has(id)) removeRemote(id);
 }
 function updateRemotes(dt) {
   for (const r of remotes.values()) {
-    const st = r.state, driving = st.car >= 0;
+    const st = r.state, driving = st.car >= 0 && !!cars[st.car];
     const host = st.in ? indoor : scene;
     if (r.person.parent !== host) { host.add(r.person, r.tag); r.person.position.set(st.x, 0, st.z); }
-    if (driving && r.car && r.carIndex !== st.car) { scene.remove(r.car.g); r.car = null; }
-    if (driving && !r.car) { r.car = (cars[st.car]?.model ? makeSevian : makeCar)(r.color, st.x, st.z, st.h); r.carIndex = st.car; }
-    const obj = driving ? r.car.g : r.person, k = Math.min(1, dt * 10);
-    const bx = obj.position.x, bz = obj.position.z;
+    const k = Math.min(1, dt * 10);
     const moved = Math.hypot(st.x - r.person.position.x, st.z - r.person.position.z);
-    obj.position.x += (st.x - obj.position.x) * k; obj.position.z += (st.z - obj.position.z) * k;
-    obj.rotation.y += Math.atan2(Math.sin(st.h - obj.rotation.y), Math.cos(st.h - obj.rotation.y)) * k;
-    r.person.visible = !driving && !(st.ride >= 0); if (r.car) r.car.g.visible = driving;
-    if (driving) r.person.position.copy(obj.position);
-    if (dt > 0) r.speed = (r.speed || 0) * 0.9 + Math.min(50, Math.hypot(obj.position.x - bx, obj.position.z - bz) / dt) * 0.1;
+    let obj = r.person;
+    if (driving) {
+      const c = cars[st.car], claimed = st.veh?.['c' + st.car];
+      obj = c.g;
+      // hanya pemegang klaim terbaru yang menggerakkan mobil
+      if (claimed && claimed[3] === c.v && claimed[4] === c.tag && player.car !== c) {
+        const bx = c.pos.x, bz = c.pos.z;
+        c.pos.x += (st.x - c.pos.x) * k; c.pos.z += (st.z - c.pos.z) * k;
+        c.heading += Math.atan2(Math.sin(st.h - c.heading), Math.cos(st.h - c.heading)) * k;
+        c.g.rotation.y = c.heading;
+        if (dt > 0) r.speed = (r.speed || 0) * 0.9 + Math.min(50, Math.hypot(c.pos.x - bx, c.pos.z - bz) / dt) * 0.1;
+      }
+      r.person.position.copy(c.pos);
+    } else {
+      obj.position.x += (st.x - obj.position.x) * k; obj.position.z += (st.z - obj.position.z) * k;
+      obj.rotation.y += Math.atan2(Math.sin(st.h - obj.rotation.y), Math.cos(st.h - obj.rotation.y)) * k;
+    }
+    r.person.visible = !driving && !(st.ride >= 0);
     r.phase += dt * 10;
     swing(r.person, r.phase, moved > 0.15 ? 0.7 : 0);
     r.tag.visible = !(st.ride >= 0);
@@ -1362,7 +1467,7 @@ function applySettings(o) {
 }
 
 window.kotaSungai = {
-  SEVIAN, CITY2_LOTS, indoor, isInside: () => inside, gates, player, cars, step, renderer, scene, camera, keys, remotes,
+  police, patrols, SEVIAN, CITY2_LOTS, indoor, isInside: () => inside, gates, player, cars, step, renderer, scene, camera, keys, remotes,
   getState, loadState, resetWorld, setRemotes, applySettings, placeName,
   play(isOnline) { playing = true; online = isOnline; inputLocked = false; $('hud').hidden = false; },
   stop() { playing = false; online = false; setRemotes([]); $('hud').hidden = true; resetWorld(); },
