@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  CRIME WORLD STORIES v0.7 (satu file)
+  CRIME WORLD STORIES v0.8 (satu file)
   Firebase: cari "FIREBASE_CONFIG" untuk menempel konfigurasi.
   Aturan Realtime Database (salin ke tab Rules di Firebase Console):
 
@@ -108,6 +108,7 @@ dialog { background:#122033; color:var(--ink); border:1px solid #47607f; width:m
 dialog::backdrop { background:rgba(0,0,0,.6) }
 #joinError { color:#ff8a7d; min-height:1.3em }
 #money { display:block; font-size:20px; color:#7ee787; font-variant-numeric:tabular-nums }
+#carInfo { display:block; font-size:13px }
 #session { display:block; font-size:12px; color:var(--accent) }
 #hudButtons { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom,0px)); display:flex; gap:6px }
 #touch { display:none }
@@ -131,7 +132,7 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
 <div id="hud" hidden>
   <div id="place"><span id="placeName">Kota</span><b id="money">Rp360</b><small id="hint"></small><small id="session"></small></div>
   <canvas id="minimap" width="360" height="360" aria-label="Peta kecil"></canvas>
-  <div id="speed" hidden><b id="kmh">0</b> km/j</div>
+  <div id="speed" hidden><b id="kmh">0</b> km/j<small id="carInfo"></small></div>
   <div id="hudButtons">
     <button id="menuBtn">Menu</button>
     <button id="chatBtnHud">Chat</button>
@@ -148,7 +149,7 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
 
 <div id="menu">
   <header>
-    <h1>Crime World Stories <small>v0.7</small></h1>
+    <h1>Crime World Stories <small>v0.8</small></h1>
     <nav aria-label="Navbar utama">
       <button data-tab="offline">Main Offline</button>
       <button data-tab="online">Main Online</button>
@@ -888,6 +889,35 @@ for (const [x0, x1, z0, z1, n] of [[-240, -80, 420, 560, 3], [-280, -180, 740, 8
     trafficPose(c); traffic.push(c); cars.push(c);
   }
 }
+/* ----- Kendaraan pertama: Sevian ----- */
+const SEVIAN = { nama: 'Sevian', jenis: 'Sedan 4 pintu', maks: 180 / 3.6, akselerasi: 6 /* detik, 0-100 km/j */, kursi: 4 };
+function makeSevian(color, x, z, heading) {
+  const g = new THREE.Group(), paint = mat(color), glass = mat(0x1d2f45), chrome = mat(0xc9d2da);
+  part(g, 2.3, 0.6, 5, paint, 0, 0.78, 0);             // badan bawah
+  part(g, 2.22, 0.22, 1.5, paint, 0, 1.18, 1.7);       // kap mesin
+  part(g, 2.22, 0.26, 1.1, paint, 0, 1.2, -1.92);      // bagasi
+  part(g, 2.08, 0.7, 2.45, glass, 0, 1.43, -0.18);     // kaca kabin
+  part(g, 2.12, 0.12, 2, paint, 0, 1.84, -0.25);       // atap
+  for (const pz of [1.02, -0.18, -1.38]) part(g, 2.13, 0.7, 0.13, paint, 0, 1.43, pz); // tiang pintu
+  for (const s of [-1.16, 1.16]) {
+    for (const pz of [1.05, -0.18, -1.4]) part(g, 0.02, 0.55, 0.05, M.dark, s, 0.8, pz); // garis 4 pintu
+    for (const pz of [0.15, -1.05]) part(g, 0.05, 0.08, 0.3, chrome, s, 0.98, pz);      // gagang
+    part(g, 0.3, 0.2, 0.18, paint, s * 1.08, 1.22, 1.05);                               // spion
+  }
+  part(g, 1, 0.22, 0.06, M.dark, 0, 0.82, 2.51); part(g, 2.34, 0.2, 0.2, chrome, 0, 0.52, 2.46); part(g, 2.34, 0.2, 0.2, chrome, 0, 0.52, -2.46);
+  for (const s of [-0.78, 0.78]) { part(g, 0.55, 0.18, 0.08, M.lamp, s, 0.92, 2.52); part(g, 0.55, 0.18, 0.08, M.red, s, 0.95, -2.52); }
+  for (const wx of [-1.12, 1.12]) for (const wz of [-1.65, 1.65]) {
+    const w = new THREE.Mesh(wheelGeo, M.dark); w.position.set(wx, 0.45, wz); g.add(w);
+    part(g, 0.06, 0.4, 0.4, chrome, wx * 1.15, 0.45, wz);
+  }
+  g.position.set(x, 0, z); g.rotation.y = heading; scene.add(g);
+  return { g, pos: g.position, heading, speed: 0, model: SEVIAN };
+}
+for (const [color, x, z, h] of [[0x2456c9, -74, 34, 0], [0xf4f4f4, -172, 124, Math.PI / 2], [0x15171c, 250, -124, -Math.PI / 2], [0xb3202e, -84, 790, 0]]) {
+  const c = makeSevian(color, x, z, h); parked.push(c); cars.push(c);
+}
+let riding = null; // { id, car } saat menjadi penumpang pemain lain
+
 function makePerson(shirt) {
   const g = new THREE.Group(), skin = mat(0xc98e64), pants = mat(0x2d3a55), top = mat(shirt);
   part(g, 0.8, 0.9, 0.45, top, 0, 1.45, 0);
@@ -1162,6 +1192,16 @@ function toggleCar() {
     if (dist2D(p, EXIT) < 4.5) { setInside(false); p.set(DOOR.x + 2, 0, DOOR.z); camYaw = Math.PI / 2; player.g.rotation.y = camYaw; }
     return;
   }
+  if (riding) return leaveRide();
+  if (!player.car) { // ikut sebagai penumpang di Sevian pemain lain
+    for (const [id, r] of remotes) {
+      const car = r.state.car;
+      if (!cars[car]?.model || !r.car || dist2D(p, r.car.g.position) > 4.5) continue;
+      if (ridersOf(car) >= SEVIAN.kursi - 1) return;
+      riding = { id, car }; player.g.visible = false; player.vy = 0;
+      return;
+    }
+  }
   if (!player.car && dist2D(p, DOOR) < 4.5) {
     setInside(true); p.set(EXIT.x, 0, EXIT.z - 2); player.vy = 0; camYaw = Math.PI; player.g.rotation.y = Math.PI;
     return;
@@ -1184,7 +1224,20 @@ function toggleCar() {
     c.speed = 0; player.car = c; player.g.visible = false; player.vy = 0;
   }
 }
+const ridersOf = car => [...remotes.values()].filter(r => !r.state.in && r.state.ride === car).length + (riding?.car === car ? 1 : 0);
+function leaveRide() {
+  const r = remotes.get(riding.id), p = player.g.position;
+  const h = r?.state.h || 0;
+  p.set(p.x - Math.cos(h) * 2.6, 0, p.z + Math.sin(h) * 2.6); pushOut(p, 0.5);
+  riding = null; player.g.visible = true;
+}
+function updateRide() {
+  const r = remotes.get(riding.id);
+  if (!r || r.state.car !== riding.car || !r.car) return leaveRide();
+  player.g.position.set(r.car.g.position.x, 0, r.car.g.position.z);
+}
 function respawn() {
+  if (riding) { riding = null; player.g.visible = true; }
   if (inside) setInside(false);
   if (player.car) { player.car.speed = 0; player.car = null; player.g.visible = true; }
   player.g.position.set(SPAWN.x, 0, SPAWN.z); camYaw = Math.PI; player.vy = 0;
@@ -1195,10 +1248,21 @@ function updateCar(c, dt) {
   const gas = axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) - stick.y;
   const steer = axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) - stick.x;
   const max = keys.ShiftLeft || keys.ShiftRight ? 38 : 28;
-  c.speed += gas * (gas * c.speed < 0 ? 38 : 16) * dt;
-  c.speed *= Math.exp(-(keys.Space ? 2.6 : gas ? 0.15 : 0.9) * dt);
-  c.speed = Math.max(-10, Math.min(max, c.speed));
-  const turn = Math.max(-1, Math.min(1, c.speed / 9));
+  if (c.model) {
+    const m = c.model, kick = (100 / 3.6) / m.akselerasi; // m/detik kuadrat sampai 100 km/j
+    if (gas * c.speed < 0) c.speed += gas * 30 * dt;      // rem
+    else if (gas > 0) c.speed += gas * (c.speed < 100 / 3.6 ? kick : kick * 0.75) * dt;
+    else if (gas < 0) c.speed += gas * 6 * dt;            // mundur
+    else c.speed *= Math.exp(-0.3 * dt);
+    if (keys.Space) c.speed *= Math.exp(-2.6 * dt);
+    c.speed = Math.max(-10, Math.min(m.maks, c.speed));
+  } else {
+    c.speed += gas * (gas * c.speed < 0 ? 38 : 16) * dt;
+    c.speed *= Math.exp(-(keys.Space ? 2.6 : gas ? 0.15 : 0.9) * dt);
+    c.speed = Math.max(-10, Math.min(max, c.speed));
+  }
+  // setir lebih halus pada kecepatan tinggi
+  const turn = Math.max(-1, Math.min(1, c.speed / 9)) / (1 + Math.max(0, Math.abs(c.speed) - 25) / 40);
   c.heading += steer * turn * (keys.Space ? 2.6 : 1.8) * dt;
   c.pos.x += Math.sin(c.heading) * c.speed * dt;
   c.pos.z += Math.cos(c.heading) * c.speed * dt;
@@ -1245,7 +1309,7 @@ function updateFoot(dt) {
 }
 
 function updateTraffic(dt) {
-  const obstacles = cars.concat(player.car || inside ? [] : [{ pos: player.g.position }]);
+  const obstacles = cars.concat(player.car || inside || riding ? [] : [{ pos: player.g.position }]);
   for (const c of traffic) {
     const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     // jika dua mobil saling menunggu terlalu lama, salah satu jalan terus
@@ -1311,7 +1375,7 @@ function drawMap() {
   mg.fillStyle = '#16202e'; mg.fillRect(0, 0, 360, 360);
   mg.drawImage(mapBase, -(ox + 600) * k, -(oz + 300) * k, 1300 * k, 1300 * k);
   mg.fillStyle = '#ff5a4d';
-  for (const c of cars) mg.fillRect((c.pos.x - ox) * k - 3, (c.pos.z - oz) * k - 3, 6, 6);
+  for (const c of cars) { mg.fillStyle = c.model ? '#22e0ff' : '#ff5a4d'; mg.fillRect((c.pos.x - ox) * k - 3, (c.pos.z - oz) * k - 3, c.model ? 8 : 6, c.model ? 8 : 6); }
   const h = player.car ? player.car.heading : player.g.rotation.y;
   mg.save(); mg.translate((p.x - ox) * k, (p.z - oz) * k); mg.rotate(Math.PI - h);
   mg.fillStyle = '#ffb000'; mg.strokeStyle = '#16202e'; mg.lineWidth = 3;
@@ -1339,7 +1403,12 @@ function updateHud() {
   if (player.car) $('kmh').textContent = Math.round(Math.abs(player.car.speed) * 3.6);
   const atDoor = !player.car && dist2D(player.g.position, inside ? EXIT : DOOR) < 4.5;
   $('hint').textContent = atDoor ? (inside ? 'E: keluar dari kasino' : 'E: masuk Kasino Emas')
-    : player.car ? 'E: turun dari mobil' : !inside && nearestCar() ? 'E: naik mobil' : '';
+    : riding ? 'Penumpang. E: turun' : player.car ? 'E: turun dari mobil'
+    : !inside && nearestCar() ? (nearestCar().model ? 'E: naik ' + nearestCar().model.nama : 'E: naik mobil')
+    : !inside && [...remotes.values()].some(r => cars[r.state.car]?.model && r.car && dist2D(player.g.position, r.car.g.position) < 4.5) ? 'E: ikut sebagai penumpang' : '';
+  const sv = riding ? riding.car : player.car?.model ? cars.indexOf(player.car) : -1;
+  $('carInfo').textContent = sv >= 0 ? `${SEVIAN.nama}, ${SEVIAN.jenis}, ${1 + ridersOf(sv) }/${SEVIAN.kursi} orang` : '';
+  if (riding) { $('speed').hidden = false; $('kmh').textContent = Math.round((remotes.get(riding.id)?.speed || 0) * 3.6); }
   $('money').textContent = 'Rp' + money.toLocaleString('id-ID');
   const eButton = document.querySelector('#buttons [data-key=KeyE]'), eText = atDoor ? (inside ? 'Keluar' : 'Masuk') : 'Mobil';
   if (eButton.textContent !== eText) eButton.textContent = eText;
@@ -1351,7 +1420,7 @@ function updateHud() {
 const waterPos = water.geometry.attributes.position;
 function step(dt) {
   clock += dt;
-  if (player.car) updateCar(player.car, dt); else if (playing) updateFoot(dt);
+  if (riding) updateRide(); else if (player.car) updateCar(player.car, dt); else if (playing) updateFoot(dt);
   updateTraffic(dt);
   updateIndoor(dt);
   for (const w of walkers) {
@@ -1400,7 +1469,7 @@ function resetWorld() {
 function getState() {
   const p = player.g.position, c = player.car;
   return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), h: +(c ? c.heading : player.g.rotation.y).toFixed(3),
-    yaw: +camYaw.toFixed(3), car: c ? cars.indexOf(c) : -1, in: inside ? 1 : 0, money };
+    yaw: +camYaw.toFixed(3), car: c ? cars.indexOf(c) : -1, in: inside ? 1 : 0, money, ride: riding ? riding.car : -1 };
 }
 function loadState(st) {
   resetWorld();
@@ -1447,7 +1516,7 @@ function updateGates(dt) {
   for (const r of remotes.values()) if (r.car && r.car.g.visible) vehicles.push(r.car.g.position);
   for (const g of gates) {
     const near = vehicles.some(p => Math.abs(p.x - g.x) < 20 && Math.abs(p.z - g.z) < 9);
-    g.angle = Math.max(0, Math.min(1.45, g.angle + (near ? 2.5 : -1.2) * dt));
+    g.angle = Math.max(0, Math.min(1.45, g.angle + (near ? 4 : -1.2) * dt));
     g.arm.rotation.x = -g.angle;
     g.bar.off = g.angle > 0.8;
   }
@@ -1491,15 +1560,19 @@ function updateRemotes(dt) {
     const st = r.state, driving = st.car >= 0;
     const host = st.in ? indoor : scene;
     if (r.person.parent !== host) { host.add(r.person, r.tag); r.person.position.set(st.x, 0, st.z); }
-    if (driving && !r.car) r.car = makeCar(r.color, st.x, st.z, st.h);
+    if (driving && r.car && r.carIndex !== st.car) { scene.remove(r.car.g); r.car = null; }
+    if (driving && !r.car) { r.car = (cars[st.car]?.model ? makeSevian : makeCar)(r.color, st.x, st.z, st.h); r.carIndex = st.car; }
     const obj = driving ? r.car.g : r.person, k = Math.min(1, dt * 10);
+    const bx = obj.position.x, bz = obj.position.z;
     const moved = Math.hypot(st.x - r.person.position.x, st.z - r.person.position.z);
     obj.position.x += (st.x - obj.position.x) * k; obj.position.z += (st.z - obj.position.z) * k;
     obj.rotation.y += Math.atan2(Math.sin(st.h - obj.rotation.y), Math.cos(st.h - obj.rotation.y)) * k;
-    r.person.visible = !driving; if (r.car) r.car.g.visible = driving;
+    r.person.visible = !driving && !(st.ride >= 0); if (r.car) r.car.g.visible = driving;
     if (driving) r.person.position.copy(obj.position);
+    if (dt > 0) r.speed = (r.speed || 0) * 0.9 + Math.min(50, Math.hypot(obj.position.x - bx, obj.position.z - bz) / dt) * 0.1;
     r.phase += dt * 10;
     swing(r.person, r.phase, moved > 0.15 ? 0.7 : 0);
+    r.tag.visible = !(st.ride >= 0);
     r.tag.position.set(obj.position.x, 3.5, obj.position.z);
   }
 }
@@ -1515,7 +1588,7 @@ function applySettings(o) {
 }
 
 window.kotaSungai = {
-  CITY2_LOTS, indoor, isInside: () => inside, gates, player, cars, step, renderer, scene, camera, keys, remotes,
+  SEVIAN, CITY2_LOTS, indoor, isInside: () => inside, gates, player, cars, step, renderer, scene, camera, keys, remotes,
   getState, loadState, resetWorld, setRemotes, applySettings, placeName,
   play(isOnline) { playing = true; online = isOnline; inputLocked = false; $('hud').hidden = false; },
   stop() { playing = false; online = false; setRemotes([]); $('hud').hidden = true; resetWorld(); },
