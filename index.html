@@ -139,10 +139,12 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
   #buttons { flex-direction:row }
   #speed { top:calc(16px + env(safe-area-inset-top,0px)); right:132px }
 }
+#boot { width:100%; margin:0 0 4px; font-weight:700 }
 </style>
 </head>
 <body>
 
+<script>addEventListener('error', e => { if (!e.message) return; window.lastError = e.message; const b = document.getElementById('boot'); if (b) { b.hidden = false; b.textContent = 'Terjadi error: ' + e.message + ' (baris ' + e.lineno + ')'; } });</script>
 <canvas id="game"></canvas>
 
 <div id="hud" hidden>
@@ -168,6 +170,7 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
 
 <div id="menu">
   <header>
+    <p id="boot" class="note" role="status">Memuat game... Kalau tulisan ini tidak hilang, berarti JavaScript tidak berjalan. Jangan buka lewat pratinjau file; buka alamat GitHub Pages Anda di Chrome, Safari, atau Edge.</p>
     <h1>Crime World Stories <small>v0.8</small></h1>
     <nav aria-label="Navbar utama">
       <button data-tab="offline">Main Offline</button>
@@ -244,6 +247,7 @@ dialog::backdrop { background:rgba(0,0,0,.6) }
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
 <script>
 // Tempel konfigurasi dari Firebase Console di sini (Project settings > Your apps > Web).
 // Selama nilainya null, mode online hanya berjalan antar-tab di browser yang sama (mode uji).
@@ -269,12 +273,14 @@ window.FIREBASE_CONFIG = {
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
-if (!window.THREE) { $('error').hidden = false; return; }
+if (!window.THREE) { window.gameError = 'Mesin 3D (Three.js) gagal diunduh. Periksa internet, matikan pemblokir iklan, lalu muat ulang.'; return; }
 
 /* ========== 1. DASAR ========== */
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true }); }
-catch (e) { $('error').hidden = false; return; }
+for (const antialias of [true, false]) { // coba lagi dengan mode ringan jika gagal
+  try { renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias }); break; } catch (e) {}
+}
+if (!renderer) { window.gameError = 'Grafis 3D (WebGL) tidak aktif di browser ini. Coba Chrome terbaru, aktifkan akselerasi perangkat keras, atau tutup tab lain lalu muat ulang.'; return; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
@@ -1777,7 +1783,13 @@ window.KSNet = window.FIREBASE_CONFIG ? firebaseNet(window.FIREBASE_CONFIG) : lo
 'use strict';
 const $ = id => document.getElementById(id);
 const game = window.kotaSungai, net = window.KSNet;
-if (!game) { $('error').hidden = false; return; }
+if (!game) {
+  $('boot').textContent = window.gameError || 'Game gagal dimuat. ' + (window.lastError || 'Muat ulang halaman.');
+  const tab = name => { for (const t of ['offline', 'online', 'server', 'settings']) $('tab-' + t).hidden = t !== name; };
+  for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => tab(b.dataset.tab);
+  $('slots').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(n => `<li><div><b>Slot ${n}</b><small>Belum bisa dimainkan</small></div></li>`).join('');
+  return;
+}
 
 // Penyimpanan: localStorage, dengan cadangan di memori jika diblokir
 const cache = {};
@@ -1941,36 +1953,4 @@ $('createForm').onsubmit = async e => {
   try {
     const id = await net.createServer(data);
     e.target.reset();
-    await enter(id, data.pass);
-  } catch (err) { say('Gagal: ' + err.message); }
-};
-
-/* ---------- Chat ---------- */
-function addChat(name, text) {
-  const li = el('li'); li.append(el('b', String(name).slice(0, 24) + ': '), document.createTextNode(String(text).slice(0, 120)));
-  $('chatLog').append(li);
-  while ($('chatLog').children.length > 50) $('chatLog').firstChild.remove();
-  $('chatLog').scrollTop = 1e9;
-  if ($('chat').hidden) $('chatBtnHud').textContent = 'Chat (baru)';
-}
-function clearChat() { $('chatLog').replaceChildren(); $('chatBtnHud').textContent = 'Chat'; }
-function toggleChat(open = $('chat').hidden) {
-  $('chat').hidden = !open;
-  if (open) {
-    const on = current?.type === 'online';
-    $('chatTitle').textContent = on ? 'Chat: ' + current.session.server.name : 'Chat';
-    $('chatText').disabled = !on; $('chatForm').querySelector('button').disabled = !on;
-    $('chatText').placeholder = on ? 'Tulis pesan' : 'Gabung server untuk chat';
-    $('chatBtnHud').textContent = 'Chat';
-    if (on) $('chatText').focus();
-  } else document.activeElement?.blur();
-}
-$('chatBtn').onclick = $('chatBtnHud').onclick = () => toggleChat();
-$('chatClose').onclick = () => toggleChat(false);
-$('chatForm').onsubmit = e => {
-  e.preventDefault();
-  const text = $('chatText').value.trim();
-  if (text && current?.session) current.session.sendChat(text);
-  $('chatText').value = '';
-};
-$('hudButtons').addEventListener('click', () => { if (document.activeElement
+    await enter(id, 
