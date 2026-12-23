@@ -1,4 +1,4 @@
-// CRIME WORLD STORIES v10.1 - game.js
+// CRIME WORLD STORIES v10.2 - game.js
 // Tempel konfigurasi dari Firebase Console di sini (Project settings > Your apps > Web).
 // Selama nilainya null, mode online hanya berjalan antar-tab di browser yang sama (mode uji).
 //
@@ -778,6 +778,7 @@ for (let i = 0; i < 28; i++) {
 }
 
 /* ========== 6. INPUT ========== */
+const VERSI = '10.2';
 const START_MONEY = 360;
 let money = START_MONEY;
 const keys = {}, stick = { x: 0, y: 0 };
@@ -1336,7 +1337,7 @@ function resetWorld() {
 function getState() {
   const p = player.g.position, c = player.car;
   return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), h: +(c ? c.heading : player.g.rotation.y).toFixed(3),
-    yaw: +camYaw.toFixed(3), car: c ? cars.indexOf(c) : -1, in: inside ? 1 : 0, money, ride: riding ? riding.car : -1, veh: vehicleState() };
+    yaw: +camYaw.toFixed(3), car: c ? cars.indexOf(c) : -1, in: inside ? 1 : 0, money, ride: riding ? riding.car : -1, veh: vehicleState(), ver: VERSI };
 }
 function loadState(st) {
   resetWorld();
@@ -1467,7 +1468,7 @@ function applySettings(o) {
 }
 
 window.kotaSungai = {
-  police, patrols, SEVIAN, CITY2_LOTS, indoor, isInside: () => inside, gates, player, cars, step, renderer, scene, camera, keys, remotes,
+  VERSI, police, patrols, SEVIAN, CITY2_LOTS, indoor, isInside: () => inside, gates, player, cars, step, renderer, scene, camera, keys, remotes,
   getState, loadState, resetWorld, setRemotes, applySettings, placeName,
   play(isOnline) { playing = true; online = isOnline; inputLocked = false; $('hud').hidden = false; },
   stop() { playing = false; online = false; setRemotes([]); $('hud').hidden = true; resetWorld(); },
@@ -1860,14 +1861,17 @@ async function enter(id, pass) {
     players: list => {
       players = list; if (current?.session) current.players = list;
       game.setRemotes(list);
-      if (current?.session) $('session').textContent = `${current.session.server.name}: ${list.length + 1}/${current.session.server.max} pemain`;
+      if (!current?.session) return;
+      const beda = list.filter(p => p.state && p.state.ver !== game.VERSI).map(p => p.name);
+      $('session').textContent = `${current.session.server.name}: ${list.length + 1}/${current.session.server.max} pemain · v${game.VERSI}` +
+        (beda.length ? `. PERINGATAN: ${beda.join(', ')} memakai versi lain, minta muat ulang halaman.` : '');
     },
     chat: m => addChat(m.name, m.text)
   });
   if (kicked) { session.leave(); throw new Error('Anda dikeluarkan dari server ini.'); }
   current = { type: 'online', session, players };
   game.loadState(null); game.play(true); closeMenu();
-  $('session').textContent = `${session.server.name}: 1/${session.server.max} pemain`;
+  $('session').textContent = `${session.server.name}: 1/${session.server.max} pemain · v${game.VERSI}`;
 }
 setInterval(() => current?.session?.sendState(game.getState()), 120);
 $('createForm').onsubmit = async e => {
