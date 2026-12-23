@@ -182,7 +182,16 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
-<script src="game.js?v=10.4"></script>
+<script src="game1.js?v=10.4"></script>
+<script src="game2.js?v=10.4"></script>
+<script>
+// beri tahu jika salah satu file JS tidak ada atau terpotong
+if (!window.SIAP1 || !window.SIAP2) {
+  const f = !window.SIAP1 ? 'game1.js' : 'game2.js';
+  window.gameError = window.gameError || 'File ' + f + ' belum terunggah atau tidak lengkap. Unggah ulang file itu, lalu muat ulang.';
+  document.getElementById('boot').textContent = window.gameError;
+}
+</script>
 </body>
 </html>
 <!-- ===== AKHIR index.html ===== -->
