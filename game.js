@@ -1,4 +1,4 @@
-// CRIME WORLD STORIES v0.8 - game.js
+// CRIME WORLD STORIES v0.9 - game.js
 // Tempel konfigurasi dari Firebase Console di sini (Project settings > Your apps > Web).
 // Selama nilainya null, mode online hanya berjalan antar-tab di browser yang sama (mode uji).
 //
@@ -1389,6 +1389,8 @@ async function sha(text) {
   return 'x' + h.toString(16);
 }
 const uid = () => Math.random().toString(36).slice(2, 10);
+const BAN = 5 * 60 * 1000; // pemain yang di-kick tidak bisa masuk lagi selama 5 menit
+const BANNED = 'Anda dikeluarkan dari server ini. Coba lagi dalam 5 menit.';
 
 /* ---------- MODE UJI: antar-tab di satu browser ---------- */
 function localNet() {
@@ -1417,6 +1419,7 @@ function localNet() {
     },
     async createServer({ name, pass, max, role }) {
       const id = uid();
+      try { sessionStorage.setItem('ks.owner.' + id, '1'); } catch {}
       write([...read(), { id, name, role, max: clampMax(max), check: await sha(id + ':' + pass) }]);
       return id;
     },
@@ -1425,16 +1428,24 @@ function localNet() {
       if (!server) throw new Error('Server tidak ditemukan.');
       if (await sha(id + ':' + pass) !== server.check) throw new Error('ID server salah.');
       if (!window.BroadcastChannel) throw new Error('Browser ini tidak mendukung mode uji online.');
-      const me = uid(), peers = new Map(), ch = new BroadcastChannel('ks-' + id);
+      let owner = false, bannedAt = 0;
+      try { owner = !!sessionStorage.getItem('ks.owner.' + id); bannedAt = +sessionStorage.getItem('ks.kick.' + id) || 0; } catch {}
+      if (Date.now() - bannedAt < BAN) throw new Error(BANNED);
+      const me = uid(), since = Date.now(), peers = new Map(), ch = new BroadcastChannel('ks-' + id);
       let last = null, joined = false;
       const emit = () => on.players([...peers.values()]);
-      const send = () => { if (joined && last) ch.postMessage({ type: 'state', id: me, ...profile, state: last }); };
+      const send = () => { if (joined && last) ch.postMessage({ type: 'state', id: me, ...profile, since, host: owner, state: last }); };
       ch.onmessage = e => {
         const d = e.data;
         if (d.type === 'state') { peers.set(d.id, { ...d, seen: Date.now() }); emit(); }
         else if (d.type === 'hello') send();
         else if (d.type === 'leave') { peers.delete(d.id); emit(); }
         else if (d.type === 'chat') on.chat(d);
+        else if (d.type === 'kick') {
+          if (d.id !== me) { peers.delete(d.id); emit(); return; }
+          try { sessionStorage.setItem('ks.kick.' + id, Date.now()); } catch {}
+          on.kicked();
+        }
       };
       ch.postMessage({ type: 'hello' });
       await new Promise(r => setTimeout(r, 1200)); // dengarkan siapa saja yang sudah ada
@@ -1446,7 +1457,8 @@ function localNet() {
         emit();
       }, 1000);
       return {
-        server,
+        server, owner, since,
+        kick(target) { if (!owner) return; ch.postMessage({ type: 'kick', id: target }); peers.delete(target); emit(); },
         sendState(state) { last = state; send(); },
         sendChat(text) { const m = { type: 'chat', name: profile.name, text }; ch.postMessage(m); on.chat(m); },
         leave() { clearInterval(beat); ch.postMessage({ type: 'leave', id: me }); ch.close(); }
@@ -1497,6 +1509,11 @@ function firebaseNet(config) {
       const { db, me } = await init();
       const server = (await db.ref('servers/' + id).get()).val();
       if (!server) throw new Error('Server tidak ditemukan.');
+      const offset = (await db.ref('.info/serverTimeOffset').get().catch(() => null))?.val() || 0;
+      const now = () => Date.now() + offset;
+      const myKick = db.ref(`kicked/${id}/${me}`);
+      const last = (await myKick.get().catch(() => null))?.val(); // aturan lama: diabaikan
+      if (last && now() - last < BAN) throw new Error(BANNED);
       const member = db.ref(`members/${id}/${me}`);
       // Aturan database menolak penulisan jika password salah
       try { await member.set(await sha(id + ':' + pass)); } catch { throw new Error('ID server salah.'); }
@@ -1511,13 +1528,22 @@ function firebaseNet(config) {
       const mine = db.ref(`rooms/${id}/players/${me}`);
       slot.onDisconnect().remove(); mine.onDisconnect().remove();
       const players = db.ref(`rooms/${id}/players`), chat = db.ref(`rooms/${id}/chat`).limitToLast(30);
-      players.on('value', v => on.players(Object.entries(v.val() || {}).filter(([k]) => k !== me).map(([k, p]) => ({ id: k, ...p }))));
+      players.on('value', v => on.players(Object.entries(v.val() || {}).filter(([k]) => k !== me).map(([k, p]) => ({ id: k, ...p, host: k === server.owner }))));
       chat.on('child_added', v => on.chat(v.val()));
+      const since = now(), owner = server.owner === me;
+      let out = false;
+      myKick.on('value', v => { if (!out && v.val() && now() - v.val() < BAN) { out = true; on.kicked(); } }, () => {});
       return {
-        server: { ...server, id },
-        sendState(state) { mine.set({ ...profile, state }); },
+        server: { ...server, id }, owner, since, now,
+        async kick(target) {
+          await db.ref(`kicked/${id}/${target}`).set(firebase.database.ServerValue.TIMESTAMP);
+          await db.ref(`rooms/${id}/players/${target}`).remove();
+          const taken = (await db.ref(`slots/${id}`).get()).val() || {};
+          for (const [n, who] of Object.entries(taken)) if (who === target) await db.ref(`slots/${id}/${n}`).remove();
+        },
+        sendState(state) { if (!out) mine.set({ ...profile, since, state }).catch(() => {}); },
         sendChat(text) { db.ref(`rooms/${id}/chat`).push({ uid: me, name: profile.name, text, at: firebase.database.ServerValue.TIMESTAMP }); },
-        leave() { players.off(); chat.off(); mine.remove(); slot.remove(); }
+        leave() { out = true; myKick.off(); players.off(); chat.off(); mine.remove().catch(() => {}); slot.remove().catch(() => {}); }
       };
     }
   };
@@ -1574,7 +1600,7 @@ game.applySettings(settings);
 let current = null; // {type:'offline', slot, time} atau {type:'online', session}
 let stopWatch = null;
 function showTab(name) {
-  for (const t of ['offline', 'online', 'server', 'settings']) $('tab-' + t).hidden = t !== name;
+  for (const t of ['offline', 'online', 'server', 'settings', 'manage']) $('tab-' + t).hidden = t !== name;
   for (const b of document.querySelectorAll('[data-tab]')) b.toggleAttribute('aria-current', false), b.dataset.tab === name && b.setAttribute('aria-current', 'page');
   say('');
   stopWatch?.(); stopWatch = null;
@@ -1585,7 +1611,43 @@ function showTab(name) {
     stopWatch = net.watchServers(renderServers, e => say('Gagal memuat server: ' + e.message));
   }
   if (name === 'offline') renderSlots();
+  if (name === 'manage') { rosterKey = ''; renderPlayers(); }
 }
+
+/* ---------- Kelola Server ---------- */
+let rosterKey = '';
+function duration(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60;
+  return h ? `${h} jam ${m} mnt` : m ? `${m} mnt ${t % 60} dtk` : `${t} dtk`;
+}
+function renderPlayers() {
+  const s = current?.session;
+  if (!s || $('tab-manage').hidden) return;
+  const now = s.now ? s.now() : Date.now();
+  const list = [{ me: true, name: settings.name.trim() || 'Pemain', since: s.since, host: s.owner },
+    ...(current.players || []).slice().sort((a, b) => (a.since || 0) - (b.since || 0))];
+  $('manageInfo').textContent = `${s.server.name}: ${list.length}/${s.server.max} pemain. ` +
+    (s.owner ? 'Anda pemilik server. Pemain yang di-kick tidak bisa masuk lagi selama 5 menit.' : 'Hanya pemilik server yang bisa mengeluarkan pemain.');
+  // daftar digambar ulang hanya jika pemainnya berubah, supaya tombol tetap bisa diklik
+  const key = JSON.stringify(list.map(p => [p.id, p.name, p.host]));
+  if (key !== rosterKey) {
+    rosterKey = key;
+    $('players').replaceChildren(...list.map(p => {
+      const li = el('li'), info = el('div');
+      info.append(el('b', String(p.name).slice(0, 24) + (p.me ? ' (Anda)' : '') + (p.host ? ' - Pemilik' : '')), el('small'));
+      li.append(info);
+      if (s.owner && !p.me) li.append(confirmButton('Kick', async () => {
+        try { await s.kick(p.id); say(`${p.name} dikeluarkan.`); }
+        catch { say('Kick gagal. Pastikan Rules database sudah diperbarui ke versi 0.9.'); }
+      }));
+      return li;
+    }));
+  }
+  $('players').querySelectorAll('small').forEach((e, i) => {
+    e.textContent = list[i]?.since ? 'Bermain selama ' + duration(now - list[i].since) : 'Lama bermain tidak diketahui';
+  });
+}
+setInterval(renderPlayers, 1000);
 for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => showTab(b.dataset.tab);
 
 function openMenu() {
@@ -1593,6 +1655,7 @@ function openMenu() {
   save();
   game.lock(true);
   $('menu').hidden = false; $('resumeBar').hidden = false;
+  $('manageTab').hidden = current.type !== 'online';
   $('resumeText').textContent = current.type === 'offline' ? `Offline, slot ${current.slot} (dijeda)` : `Online di ${current.session.server.name}`;
   showTab('settings');
 }
@@ -1604,6 +1667,7 @@ function quit() {
   save();
   current?.session?.leave();
   current = null;
+  $('manageTab').hidden = true;
   game.stop(); clearChat();
   $('resumeBar').hidden = true; $('menu').hidden = false; $('chat').hidden = true;
   showTab('offline');
@@ -1680,14 +1744,23 @@ $('joinForm').onsubmit = async e => {
 async function enter(id, pass) {
   if (current) quit();
   clearChat();
+  let players = [], kicked = false;
+  const onKicked = () => {
+    kicked = true;
+    if (!current?.session) return;
+    quit(); showTab('online'); say('Anda dikeluarkan dari server oleh pemilik.');
+  };
   const session = await net.join(id, pass, { name: settings.name.trim() || 'Pemain', color: settings.color }, {
+    kicked: onKicked,
     players: list => {
+      players = list; if (current?.session) current.players = list;
       game.setRemotes(list);
       if (current?.session) $('session').textContent = `${current.session.server.name}: ${list.length + 1}/${current.session.server.max} pemain`;
     },
     chat: m => addChat(m.name, m.text)
   });
-  current = { type: 'online', session };
+  if (kicked) { session.leave(); throw new Error('Anda dikeluarkan dari server ini.'); }
+  current = { type: 'online', session, players };
   game.loadState(null); game.play(true); closeMenu();
   $('session').textContent = `${session.server.name}: 1/${session.server.max} pemain`;
 }
