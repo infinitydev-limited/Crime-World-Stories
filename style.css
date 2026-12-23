@@ -1,4 +1,4 @@
-/* CRIME WORLD STORIES v0.8 - style.css */
+/* CRIME WORLD STORIES v0.9 - style.css */
 :root { --ink:#f4f7fb; --panel:rgba(16,26,40,.82); --accent:#ffb000; color-scheme:dark }
 * { box-sizing:border-box }
 html, body { margin:0; height:100%; overflow:hidden; background:#9fc9ee; color:var(--ink);
