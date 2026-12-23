@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  CRIME WORLD STORIES v0.8 (satu file)
+  CRIME WORLD STORIES v0.9 (satu file)
   Firebase: cari "FIREBASE_CONFIG" untuk menempel konfigurasi.
   Aturan Realtime Database (salin ke tab Rules di Firebase Console):
 
@@ -18,10 +18,18 @@
         ".write": "auth != null && !data.exists() && root.child('servers/' + $sid + '/owner').val() === auth.uid"
       }
     },
+    "kicked": {
+      "$sid": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('servers/' + $sid + '/owner').val() === auth.uid)",
+          ".write": "auth != null && root.child('servers/' + $sid + '/owner').val() === auth.uid"
+        }
+      }
+    },
     "members": {
       "$sid": {
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && (!root.child('kicked/' + $sid + '/' + auth.uid).exists() || now - root.child('kicked/' + $sid + '/' + auth.uid).val() > 300000)",
           ".validate": "newData.val() === root.child('secrets/' + $sid).val()"
         }
       }
@@ -30,22 +38,22 @@
       ".read": "auth != null",
       "$sid": {
         "$n": {
-          ".write": "auth != null && root.child('members/' + $sid + '/' + auth.uid).exists() && (!data.exists() || data.val() === auth.uid)",
+          ".write": "auth != null && ((!newData.exists() && (data.val() === auth.uid || root.child('servers/' + $sid + '/owner').val() === auth.uid)) || (root.child('members/' + $sid + '/' + auth.uid).exists() && (!data.exists() || data.val() === auth.uid) && (!root.child('kicked/' + $sid + '/' + auth.uid).exists() || now - root.child('kicked/' + $sid + '/' + auth.uid).val() > 300000)))",
           ".validate": "$n.matches(/^([0-9]|[12][0-9])$/) && newData.val() === auth.uid"
         }
       }
     },
     "rooms": {
       "$sid": {
-        ".read": "auth != null && root.child('members/' + $sid + '/' + auth.uid).exists()",
+        ".read": "auth != null && root.child('members/' + $sid + '/' + auth.uid).exists() && (!root.child('kicked/' + $sid + '/' + auth.uid).exists() || now - root.child('kicked/' + $sid + '/' + auth.uid).val() > 300000)",
         "players": {
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid && root.child('members/' + $sid + '/' + auth.uid).exists()"
+            ".write": "auth != null && ((!newData.exists() && (auth.uid === $uid || root.child('servers/' + $sid + '/owner').val() === auth.uid)) || (auth.uid === $uid && root.child('members/' + $sid + '/' + auth.uid).exists() && (!root.child('kicked/' + $sid + '/' + auth.uid).exists() || now - root.child('kicked/' + $sid + '/' + auth.uid).val() > 300000)))"
           }
         },
         "chat": {
           "$id": {
-            ".write": "auth != null && !data.exists() && root.child('members/' + $sid + '/' + auth.uid).exists()",
+            ".write": "auth != null && !data.exists() && root.child('members/' + $sid + '/' + auth.uid).exists() && (!root.child('kicked/' + $sid + '/' + auth.uid).exists() || now - root.child('kicked/' + $sid + '/' + auth.uid).val() > 300000)",
             ".validate": "newData.child('uid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length <= 120"
           }
         }
@@ -90,7 +98,7 @@
 <div id="menu">
   <header>
     <p id="boot" class="note" role="status">Memuat game... Kalau tulisan ini tidak hilang, berarti JavaScript tidak berjalan. Jangan buka lewat pratinjau file; buka alamat GitHub Pages Anda di Chrome, Safari, atau Edge.</p>
-    <h1>Crime World Stories <small>v0.8</small></h1>
+    <h1>Crime World Stories <small>v0.9</small></h1>
     <nav aria-label="Navbar utama">
       <button data-tab="offline">Main Offline</button>
       <button data-tab="online">Main Online</button>
@@ -98,6 +106,7 @@
     </nav>
     <div class="side">
       <button data-tab="settings">Pengaturan</button>
+      <button data-tab="manage" id="manageTab" hidden>Kelola Server</button>
       <button id="chatBtn">Chat</button>
     </div>
   </header>
@@ -129,6 +138,12 @@
         <label>Role server<select id="sRole"><option>Freeroam</option><option>Roleplay</option><option>Balapan</option></select></label>
         <button class="primary">Buat server</button>
       </form>
+    </section>
+
+    <section id="tab-manage" hidden>
+      <h2>Kelola Server</h2>
+      <p id="manageInfo" class="note"></p>
+      <ul id="players" class="list"></ul>
     </section>
 
     <section id="tab-settings" hidden>
